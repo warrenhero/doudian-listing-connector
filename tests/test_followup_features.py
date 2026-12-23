@@ -172,6 +172,8 @@ def test_align_real_cli_dispatches_chunks_as_separate_commands(monkeypatch, tmp_
 
     monkeypatch.setattr(align_cli, "BaseRepo", StubRepo)
     monkeypatch.setattr(align_cli, "DoudianCli", StubCli)
+    from scripts.common import base_bootstrap
+    monkeypatch.setattr(base_bootstrap, "ensure_base", lambda cfg, **k: cfg)
     seen = []
 
     def fake_child(argv, cwd, timeout):
@@ -222,6 +224,8 @@ def test_align_dispatch_stops_on_child_abort(monkeypatch, tmp_path):
 
     monkeypatch.setattr(align_cli, "BaseRepo", StubRepo)
     monkeypatch.setattr(align_cli, "DoudianCli", StubCli)
+    from scripts.common import base_bootstrap
+    monkeypatch.setattr(base_bootstrap, "ensure_base", lambda cfg, **k: cfg)
     calls = {"n": 0}
 
     def fake_child(argv, cwd, timeout):
