@@ -35,6 +35,8 @@ doudian-open-cli auth status --output json
   - `python -m scripts.common.base_bootstrap`（已就绪则直接返回现有 base_token 与表 ID）
   - `python -m scripts.common.base_bootstrap --check`（只检查，不写）
 - 换账号或重建 Base：把 `~/.doudian-listing-connector/base_state.json` 改名或删除，再执行上面的初始化命令（或任一 CLI），会按 schema 新建一套 Base。
+- **不要随意重置 Base**：`base_state.json` 丢失/重建会得到一套空表（旧草稿 ID 与业务数据不会自动迁回）；确需重建前先备份 `商品资料/款字段表/SKU明细/草稿实验流水`，重建后用备份回填再继续，否则会出现 Base 空表但抖店已有草稿的割裂状态。
+- 缓存复用：`rules-cache/` 同日快照直接命中；段 0 写库状态按 `base_token+表ID` 隔离，换 Base 自动失效重写；`prep --ensure-fields` 成功后写本地标记（`~/.doudian-listing-connector/ensure-fields/`），同一 Base 再次运行自动跳过 schema 检查（确需复查加 `--force-ensure-fields`）。
 - 修改 Base 结构：改 `base_schema.json` 只影响之后新建的 Base；已建部署不会自动改旧表，需手动同步或重建。
 
 ## 段序命令清单（写操作前先展示 diff 并获人工确认）
@@ -43,11 +45,11 @@ doudian-open-cli auth status --output json
 |---|---|---|
 | 段 0 规则快照 | `python -m scripts.rules.cli --category <叶子类目cid> --path "服装 > 女装 > 卫衣" --no-write [--timing]` | 只读，输出版本指纹 |
 | 段 0 落库（写） | `python -m scripts.rules.cli --category <cid> --path "<类目路径>" [--force] [--timing]` | 写 6 张字典表，幂等；指纹未变自动跳过写库（状态文件 `~/.doudian-listing-connector/rules-store-state.json`，`--force` 强制重写）；平台选项字典全量入库 |
-| 段 1 补字段（写） | `python -m scripts.prep.cli --ensure-fields --product <商品资料rid或款式键> [--timing]` | 仅增 4 个字段，不改存量列 |
-| 段 1 预校验（写） | `python -m scripts.prep.cli --product <rid或款式键> [--set-freight <模板ID>] [--timing]` | 回写缺项数/阻塞原因/版本号（仅语义变化才 bump）；缺省处理全表 |
-| 段 2 工单（只读） | `python -m scripts.draft.ticket --product <rid> [--material-urls @urls.json] [--images-dir <本地素材目录> --job-out <job.json>]` | 输出槽位/期望值/清场清单/`attribute_meta`/7 步操作；`--job-out` 生成浏览器唯一执行 job |
+| 段 1 补字段（写） | `python -m scripts.prep.cli --ensure-fields --product <商品资料rid或款式键> [--force-ensure-fields] [--timing]` | 仅增 4 个字段，不改存量列；同一 Base 成功后本地缓存标记，后续可省略 `--ensure-fields` |
+| 段 1 预校验（写） | `python -m scripts.prep.cli --product <rid或款式键> [--set-freight <模板ID>] [--timing]` | 回写缺项数/阻塞原因/版本号（仅语义变化才 bump）；缺省处理全表；全表字段一次读入内存分组 |
+| 段 2 工单（只读） | `python -m scripts.draft.ticket --product <rid|款式键> [--material-urls @urls.json] [--images-dir <本地素材目录> --job-out <job.json>]`；批量：`--product <款1> --product <款2> ... [--images-root <素材库根>] --job-out-dir <目录>` | 输出槽位/期望值/清场清单/`attribute_meta`/7 步操作；`--job-out` 生成浏览器唯一执行 job；批量模式一次读表、按 `<root>/<款式键>/03_成图` 扫图并每款写 `<款式键>.json` |
 | 段 2 回写（写） | `python -m scripts.draft.writeback --product <rid> --draft-id <纯数字草稿ID> [--material-urls @urls.json]` | 写草稿ID/状态/版本号 + 流水 + material_urls |
-| 段 3 演练（只读） | `python -m scripts.align.cli --product <rid|款式键|草稿ID> --dry-run [--timing]` | 输出 `ops`/`blocked`/`warnings`，零写调用 |
+| 段 3 演练（只读） | `python -m scripts.align.cli --product <rid|款式键|草稿ID> --dry-run [--timing]` | 输出 `ops`/`ops_detail`/`blocked`/`warnings`，零写调用；`ops_detail` 每条带中文属性名与 `from → to` 及 `summary`，无需再展开 job/plan |
 | 段 3 对齐（写） | `python -m scripts.align.cli --product <同上> [--timing]` | 有序写草稿 + 回读断言 + 写 `草稿实验流水`；多商品按 `align_batch_size`（默认 5 款）自动分批判输出 `batches` |
 | 段 3 批次 | `python -m scripts.align.cli --batch <批次record_id> --dry-run [--timing]`（先演练再实写） | 可重复 `--product` |
 
@@ -58,7 +60,7 @@ doudian-open-cli auth status --output json
 - 段 3 硬阻塞：草稿规格组合与 Base 不一致（缺 `sku:*` 或出现 `specs:extra`）、清场字段 AI 残留非空（`clear:<pid>`）时阻塞。连接器**不新增/删除规格/SKU、不修改尺码模板内容、不写不删清场字段**，这些必须由段 2 浏览器修正后重新保存草稿。
 - 多选属性（`multi_select`）：目标值默认按同款 `<属性名>成分/含量` 的含量从高到低排序（如里料材质 `棉65% 涤纶30% 氨纶5%` → `[棉, 涤纶, 氨纶]`）；无成分事实或选项无法对应含量时保持原顺序；计量多值属性（如面料材质）按既有口径。
 
-段 3 实写前必须先用 `--dry-run` 输出 `ops`（SKU 价/库存/编码 → 标题组 → 图片 → 运费/时效/尺码模板 → 属性 → 属性图）与 `blocked` 给用户确认；任何一步不确定就停在只读。
+段 3 实写前必须先用 `--dry-run` 输出 `ops`（SKU 价/库存/编码 → 标题组 → 图片 → 运费/时效/尺码模板 → 属性 → 属性图）、`ops_detail`（差异明细：属性名/字段名、`from`、`to`、`summary`）与 `blocked` 给用户确认，直接展示 `ops_detail` 即可，不需要另跑解析脚本展开；任何一步不确定就停在只读。
 
 ## 段 2 / 段 3 分工（最小浏览器建草稿 + 连接器对齐）
 
@@ -75,6 +77,10 @@ doudian-open-cli auth status --output json
 
 **段 2 浏览器操作要点（Ego Browser）**：
 - **浏览器工具（硬性要求）**：段 2 涉及任何抖店页面操作时，必须使用 **Ego Browser** 技能（`skill://ego-browser`）：开始前先运行 `ego-browser skill` 阅读当前版本用法，再通过 `ego-browser nodejs` 脚本（Windows 用 UTF-8 `.mjs` 文件 + `ego-browser nodejs -e "await import('file:///...')"`) 操作；**禁止使用豆包内置浏览器、其他内置浏览工具或 Playwright 等替代**。优先使用用户已登录的站点会话；需要登录、验证码或人工接管时调用 `task.handOff()` 交用户处理，不得猜测凭据。
+- **段 2 固定三段脚本（默认走法，不再 20+ 次单步往返）**：`scripts/draft/ego_create.mjs`（打开建品页→上传主图/详情/更多资料→填标题→选类目→确认生成并等 AI 预填完成）→ `scripts/draft/ego_fields.mjs`（清 8 个清场字段→颜色/尺码规格→3:4 主图→尺码表身高/体重区间并清空衣长/胸围/肩宽/袖长）→ `scripts/draft/ego_save.mjs`（只点保存草稿→草稿箱抓取纯数字草稿ID→落断点）。每段跑法：
+  `ego-browser nodejs -e "globalThis.__DD_ARGS={jobPath:'E:/.../job/job.json',space:'dd-<款号>'}; await import('file:///<技能目录>/scripts/draft/ego_create.mjs')"`
+  （`ego_fields.mjs` 参数相同；`ego_save.mjs` 传 `{styleKey:'<款号>',space:'dd-<款号>',jobPath:'...'}`）。每段结束输出 JSON 并写 `browser-checkpoints/<款号>.json`，单段失败只需重跑该段；只有脚本报错/页面改版时才退回单步 Ego 脚本排查。
+- **条件等待替代固定 sleep**：`ego_helpers.mjs` 提供 `clickWhenEnabled`（等按钮非 disabled）、`waitUploadsIdle`（等「上传中」消失）、`ensureCategory`（已有正确类目则跳过，否则推荐项命中后确认）、`typeIntoRect`（滚动到可见后真实鼠标+键盘输入）、`normText`；新脚本不要写大段 `waitForTimeout` 硬等结果，用 `waitForFunction` 判条件，仅保留 200–800ms 的小防抖。
 - 抖店建品页 DOM 要点（可复用帮手见 `scripts/draft/ego_helpers.mjs`）：
   - 属性字段容器统一 `[attr-field-id="属性名"]`；普通单选点 `.ecom-g-select-selector`，选项 `.ecom-g-select-item-option`。
   - 品牌是可搜索下拉：点开后向 `.ecom-g-select-selection-search-input` 输入完整名 `ANGE QUYANG`，等后台结果后选精确项。
@@ -83,7 +89,7 @@ doudian-open-cli auth status --output json
   - 类目推荐与「确认信息，继续生成」按钮异步出现；类目未选中时按钮 disabled，必须等 AI 推荐或手动选择到工单类目。
   - 规格值是 cascader；删旧值后按 `job.sizes` 顺序逐项添加，避免顺序错乱导致 SKU 映射错位。
 - **断点**：每个大步骤后把 `style_key/draft_id/step/uploaded/checkpoint` 写入 `~/.doudian-listing-connector/browser-checkpoints/<款号>.json`（`ego_helpers.mjs` 提供 `loadCheckpoint/saveCheckpoint`）。Ego 任务空间结束后页面变量不保留：已存草稿则带 `product_id` 重新打开 `https://fxg.jinritemai.com/ffa/g/create?product_id=<草稿ID>&entrance=draft`，未存草稿则从上传重做；不能凭记忆继续。
-- 节奏：单店日限 ≤50 款，串行错峰执行，失败重试 ≤3 次；单款人工/浏览器耗时约 10 分钟。
+- 节奏：单店日限 ≤50 款，串行错峰执行，失败重试 ≤3 次；单款浏览器三段脚本顺利时约 3–4 分钟（首次/页面改版另计）。
 
 ## 失败语义与 Base 回写位置
 

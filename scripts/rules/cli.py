@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import sys
 from datetime import date, datetime
@@ -92,7 +93,10 @@ def main(argv: list[str] | None = None, *, cli=None, repo=None, config: dict | N
         version = f"{today}:{fp[:12]}"
         state_path = home / _STATE_FILE
         entries = _load_state(state_path)
-        key = f"{group}:{ns.category}"
+        token = str(getattr(repo, "token", None) or config.get("base_token") or "")
+        tables = getattr(repo, "t", None) or config.get("tables") or {}
+        base_sig = hashlib.sha256(json.dumps({"token": token, "tables": tables}, sort_keys=True, ensure_ascii=False).encode("utf-8")).hexdigest()[:12]
+        key = f"{base_sig}:{group}:{ns.category}"
         prev = entries.get(key) if isinstance(entries.get(key), dict) else None
         if not ns.force and prev and prev.get("fingerprint") == fp and isinstance(prev.get("rows"), dict):
             rows = prev["rows"]

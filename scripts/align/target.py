@@ -372,6 +372,10 @@ def build_target(facts: dict, snapshot: dict, schema_props: list[dict], rule: di
         "cleared_name_by_pid": {str(pid): name for name, pid in (
             ((p.get("property_name"), int(p["property_id"])) for p in schema_props or [] if p.get("property_name") in cleared_names)
         )},
+        "property_name_by_pid": {
+            str(int(p["property_id"])): str(p.get("property_name") or "")
+            for p in schema_props or [] if p.get("property_id") is not None
+        },
         "images": images,
         "property_pics": property_pics,
         "freight_id": freight_id,

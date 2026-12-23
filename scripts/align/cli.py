@@ -293,6 +293,40 @@ def main(argv: list[str] | None = None, *, cli=None, repo=None, config: dict | N
     chunk_t0 = _begin_chunk(1) if selected else 0.0
     chunk_res_start = 0
     loop_t0 = time.perf_counter()
+    # 一次读全表后按款分组，避免多款循环里重复 list_records
+    try:
+        all_fields = repo.list_records("field_rows") if selected else []
+        all_skus = repo.list_records("skus") if selected else []
+    except TokenExpiredError as exc:
+        reason = str(exc)[:300]
+        results = []
+        for i, (r, _) in enumerate(selected):
+            base_item = {"rid": str(r.get("record_id")), "款式键": r.get("款式键"), "草稿ID": r.get("草稿ID")}
+            if i == 0:
+                base_item.update({"action": "hold", "code": "base_token_expired", "reason": reason})
+            else:
+                base_item.update({"action": "aborted", "code": "base_token_expired", "reason": "前序商品 Base 临时 token 过期"})
+            results.append(base_item)
+        if selected:
+            _finish_chunk(len(batches), chunk_t0, chunk_res_start, status="aborted")
+        timer.record("products", time.perf_counter() - loop_t0, count=len(results), chunks=len(batches))
+        out = {"ok": False, "products": results, "auth": {"expires_at": auth.get("expires_at")},
+               "error_code": "base_token_expired", "hint": _BASE_TOKEN_HINT}
+        if batches:
+            out["batches"] = batches
+        if timer.enabled:
+            out["timing"] = timer.summary()
+        return out
+    fields_by_rid: dict[str, list[dict]] = {}
+    for r in all_fields:
+        for linked_rid in _ids_in_link(r.get("款")):
+            fields_by_rid.setdefault(str(linked_rid), []).append(r)
+    skus_by_rid: dict[str, list[dict]] = {}
+    for r in all_skus:
+        for linked_rid in _ids_in_link(r.get("关联商品")):
+            skus_by_rid.setdefault(str(linked_rid), []).append(r)
+    leaf_memo: dict[str, int] = {}
+    snapshot_memo: dict[tuple, dict] = {}
 
     for idx, (row, pre_code) in enumerate(selected):
         no = idx // chunk_size + 1
@@ -336,11 +370,10 @@ def main(argv: list[str] | None = None, *, cli=None, repo=None, config: dict | N
                 results.append(item)
                 continue
 
-            # 字段事实（按款链接过滤）
-            all_fields = repo.list_records("field_rows")
-            product_fields = [r for r in all_fields if _linked(r, "款", rid)]
+            # 字段事实（按款链接过滤）；全表已在循环外预读
+            product_fields = fields_by_rid.get(rid, [])
             field_rows = {str(r.get("字段键")): r for r in product_fields if r.get("字段键")}
-            sku_rows = [r for r in repo.list_records("skus") if _linked(r, "关联商品", rid)]
+            sku_rows = skus_by_rid.get(rid, [])
 
             # 类目解析
             cat_row = field_rows.get("类目")
@@ -354,14 +387,24 @@ def main(argv: list[str] | None = None, *, cli=None, repo=None, config: dict | N
                 cat_path = path_text
             else:
                 cat_path = path_text
-                leaf = fetch.find_leaf_category(cli, cat_path)
-                cid = int(leaf["id"])
+                if cat_path in leaf_memo:
+                    cid = leaf_memo[cat_path]
+                else:
+                    leaf = fetch.find_leaf_category(cli, cat_path)
+                    cid = int(leaf["id"])
+                    leaf_memo[cat_path] = cid
 
             target_shop = str(row.get("目标店铺") or shop_cfg.get("name") or "").strip()
-            resolved = rules_cache.resolve_snapshot(
-                cli, cid=cid, path=cat_path, shop=target_shop,
-                group=shop_group(config, target_shop), root=home / "rules-cache", today=today, now=now,
-            )
+            group = shop_group(config, target_shop)
+            memo_key = (cid, target_shop, group, cat_path)
+            if memo_key in snapshot_memo:
+                resolved = snapshot_memo[memo_key]
+            else:
+                resolved = rules_cache.resolve_snapshot(
+                    cli, cid=cid, path=cat_path, shop=target_shop,
+                    group=group, root=home / "rules-cache", today=today, now=now,
+                )
+                snapshot_memo[memo_key] = resolved
             snap = resolved["snapshot"]
             warnings = list(resolved.get("warnings") or [])
             recorded_fp = str(row.get("规则快照指纹") or "").strip()
@@ -437,6 +480,7 @@ def main(argv: list[str] | None = None, *, cli=None, repo=None, config: dict | N
             action = "write" if op_kinds else "none"
             if ns.dry_run:
                 item.update({"action": action, "dry_run": True, "ops": op_kinds, "plan_hash": plan_hash_value,
+                             "ops_detail": plan_mod.describe_ops(pl, target_out, snap_detail),
                              "blocked": pl["blocked"], "warnings": warnings})
                 results.append(item)
                 continue

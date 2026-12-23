@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
+import json
 import sys
 import time
 from datetime import date, datetime
@@ -29,6 +31,7 @@ def _same_text_or_value(got, want) -> bool:
 def _parse(argv: list[str] | None) -> argparse.Namespace:
     p = argparse.ArgumentParser(prog="prep")
     p.add_argument("--ensure-fields", action="store_true")
+    p.add_argument("--force-ensure-fields", action="store_true", help="忽略本地 ensure-fields 标记，强制再查 schema")
     p.add_argument("--set-freight", type=int, default=None)
     p.add_argument("--product", action="append", default=[])
     p.add_argument("--timing", action="store_true", help="输出调用计数与阶段耗时日志")
@@ -36,6 +39,32 @@ def _parse(argv: list[str] | None) -> argparse.Namespace:
         return p.parse_args(argv)
     except SystemExit as exc:
         raise UsageError("参数解析失败") from exc
+
+
+def _ensure_fields_cached(repo, mapping: dict, config: dict, home: Path) -> tuple[dict[str, str], list[str], bool]:
+    token = str(getattr(repo, "token", None) or config.get("base_token") or "")
+    tables = getattr(repo, "t", None) or config.get("tables") or {}
+    table_id = str((tables or {}).get("products") or "")
+    specs = mapping.get("new_product_fields") or []
+    sig_src = json.dumps({"token": token, "table": table_id, "specs": specs}, sort_keys=True, ensure_ascii=False)
+    sig = hashlib.sha256(sig_src.encode("utf-8")).hexdigest()[:16]
+    marker = home / "ensure-fields" / f"{sig}.json"
+    if marker.exists():
+        try:
+            cached = json.loads(marker.read_text(encoding="utf-8"))
+            if isinstance(cached, dict) and isinstance(cached.get("result"), dict):
+                return cached["result"], list(cached.get("warnings") or []), True
+        except (OSError, ValueError):
+            pass
+    result, warnings = catalog_fields.ensure_product_fields(repo, mapping)
+    try:
+        marker.parent.mkdir(parents=True, exist_ok=True)
+        marker.write_text(json.dumps({"saved_at": datetime.now().astimezone().isoformat(timespec="seconds"),
+                                      "table": table_id, "result": result, "warnings": warnings},
+                                     ensure_ascii=False), encoding="utf-8")
+    except OSError:
+        pass
+    return result, warnings, False
 
 
 def main(argv: list[str] | None = None, *, cli=None, repo=None, config: dict | None = None,
@@ -63,9 +92,13 @@ def main(argv: list[str] | None = None, *, cli=None, repo=None, config: dict | N
 
     fields_result: dict = {}
     fields_warnings: list[str] = []
+    fields_cached = False
     if ns.ensure_fields:
         with timer.stage("ensure_fields"):
-            fields_result, fields_warnings = catalog_fields.ensure_product_fields(repo, mapping)
+            if ns.force_ensure_fields:
+                fields_result, fields_warnings = catalog_fields.ensure_product_fields(repo, mapping)
+            else:
+                fields_result, fields_warnings, fields_cached = _ensure_fields_cached(repo, mapping, config, home)
 
     with timer.stage("list_products"):
         all_products = repo.list_records("products")
@@ -81,13 +114,21 @@ def main(argv: list[str] | None = None, *, cli=None, repo=None, config: dict | N
 
     results: list[dict] = []
     t_products = time.perf_counter()
+    # 一次读全表后在内存按款分组，避免每款重复调用 list_records
+    all_fields = repo.list_records("field_rows")
+    fields_by_rid: dict[str, dict[str, dict]] = {}
+    for r in all_fields:
+        for linked_rid in align_cli._ids_in_link(r.get("款")):
+            key = str(r.get("字段键") or "")
+            if key:
+                fields_by_rid.setdefault(str(linked_rid), {})[key] = r
+    cid_memo: dict[str, int] = {}
+    snapshot_memo: dict[tuple, dict] = {}
     for row in selected:
         rid = str(row.get("record_id"))
         item: dict = {"rid": rid, "款式键": row.get("款式键"), "ok": False, "changed": False, "warnings": []}
         try:
-            all_fields = repo.list_records("field_rows")
-            product_fields = [r for r in all_fields if align_cli._linked(r, "款", rid)]
-            field_rows = {str(r.get("字段键")): r for r in product_fields if r.get("字段键")}
+            field_rows = fields_by_rid.get(rid, {})
 
             cat_val = str((field_rows.get("类目") or {}).get("值") or "").strip()
             path_text = str(row.get("类目") or "").strip()
@@ -99,15 +140,24 @@ def main(argv: list[str] | None = None, *, cli=None, repo=None, config: dict | N
                 cat_path = path_text
             else:
                 cat_path = path_text
-                leaf = fetch.find_leaf_category(cli, cat_path)
-                cid = int(leaf["id"])
+                if cat_path in cid_memo:
+                    cid = cid_memo[cat_path]
+                else:
+                    leaf = fetch.find_leaf_category(cli, cat_path)
+                    cid = int(leaf["id"])
+                    cid_memo[cat_path] = cid
 
             target_shop = str(row.get("目标店铺") or "").strip() or default_shop
             group = shop_group(config, target_shop)
-            resolved = rules_cache.resolve_snapshot(
-                cli, cid=cid, path=cat_path, shop=target_shop, group=group,
-                root=home / "rules-cache", today=today, now=now,
-            )
+            memo_key = (cid, target_shop, group, cat_path)
+            if memo_key in snapshot_memo:
+                resolved = snapshot_memo[memo_key]
+            else:
+                resolved = rules_cache.resolve_snapshot(
+                    cli, cid=cid, path=cat_path, shop=target_shop, group=group,
+                    root=home / "rules-cache", today=today, now=now,
+                )
+                snapshot_memo[memo_key] = resolved
             snap = resolved["snapshot"]
             warnings = list(resolved.get("warnings") or [])
             result = readiness.evaluate(field_rows, snap, mapping, title=str(row.get("标题") or ""),
@@ -158,6 +208,8 @@ def main(argv: list[str] | None = None, *, cli=None, repo=None, config: dict | N
 
     timer.record("products", time.perf_counter() - t_products, count=len(results))
     out: dict = {"ok": True, "fields": fields_result, "warnings": fields_warnings, "products": results}
+    if fields_cached:
+        out["ensure_fields_cached"] = True
     if timer.enabled:
         out["timing"] = timer.summary()
     return out

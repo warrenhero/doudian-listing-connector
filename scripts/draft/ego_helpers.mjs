@@ -177,3 +177,165 @@ export async function clearField(page, fieldId) {
   await page.waitForTimeout(150);
   return true;
 }
+
+// ---------- 20261223 优化：固定流程可复用帮手 ----------
+export function normText(s) {
+  return String(s ?? "").replace(/\s+/g, "").replace(/[>＞]/g, "");
+}
+
+export async function clickAt(page, rect, label) {
+  if (!rect) throw new Error("点击目标不存在: " + (label || ""));
+  await page.mouse.click(rect.x, rect.y, { label });
+}
+
+export async function rectBySelector(page, selector) {
+  return await page.evaluate((sel) => {
+    const el = document.querySelector(sel);
+    if (!el) return null;
+    el.scrollIntoView({ block: "center", inline: "center" });
+    const r = el.getBoundingClientRect();
+    return r.width > 0 && r.height > 0 ? { x: r.x + r.width / 2, y: r.y + r.height / 2 } : null;
+  }, selector);
+}
+
+// 等按钮可用（非 disabled）后点击；text 为按钮可见文字（包含匹配）
+export async function clickWhenEnabled(page, text, { timeout = 20000, within = null } = {}) {
+  await page.waitForFunction(
+    ({ text, within }) => {
+      const root = within ? document.querySelector(within) : document;
+      if (!root) return false;
+      const els = [...root.querySelectorAll("button")];
+      return els.some((b) => (b.innerText || "").includes(text) && !b.disabled);
+    },
+    { text, within },
+    { timeout }
+  );
+  const rect = await page.evaluate(
+    ({ text, within }) => {
+      const root = within ? document.querySelector(within) : document;
+      const b = [...root.querySelectorAll("button")].find((x) => (x.innerText || "").includes(text) && !x.disabled);
+      if (!b) return null;
+      b.scrollIntoView({ block: "center" });
+      const r = b.getBoundingClientRect();
+      return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+    },
+    { text, within }
+  );
+  await clickAt(page, rect, text);
+}
+
+export async function waitUploadsIdle(page, timeout = 60000) {
+  await page.waitForTimeout(800);
+  await page.waitForFunction(() => !document.body.innerText.includes("上传中"), undefined, { timeout }).catch(() => {});
+  await page.waitForTimeout(500);
+}
+
+// 类目：若 AI 已推荐正确类目则跳过；否则打开「手动选择类目/修改」，在推荐项里选中目标路径并确认
+export async function ensureCategory(page, targetPath) {
+  const targetNorm = normText(targetPath);
+  const readCat = async () =>
+    await page.evaluate(() => {
+      const el = document.querySelector('[attr-field-id="商品类目"]') || document.querySelector('[class*="categorySelectorV2"]');
+      return el ? el.innerText.replace(/\s+/g, "") : "";
+    });
+  if ((await readCat()).includes(targetNorm)) return { skipped: true, category: targetPath };
+
+  const openRect = await page.evaluate(() => {
+    const cands = [...document.querySelectorAll("button,a,span,div")].filter(
+      (e) => e.children.length === 0 && ["手动选择类目", "修改"].includes((e.innerText || "").trim())
+    );
+    let el = cands.find((e) => (e.innerText || "").trim() === "手动选择类目");
+    if (!el) {
+      const cat = document.querySelector('[attr-field-id="商品类目"]');
+      el = cat ? [...cat.querySelectorAll("button,a,span,div")].find((e) => (e.innerText || "").trim() === "修改") : null;
+    }
+    if (!el) return null;
+    el.scrollIntoView({ block: "center" });
+    const r = el.getBoundingClientRect();
+    return r.width > 0 && r.height > 0 ? { x: r.x + r.width / 2, y: r.y + r.height / 2 } : null;
+  });
+  if (!openRect) throw new Error("未找到「手动选择类目/修改」入口，当前类目文本: " + (await readCat()));
+  await clickAt(page, openRect, "手动选择类目");
+  await page.waitForFunction(
+    () => [...document.querySelectorAll(".ecom-g-modal")].some((e) => e.getBoundingClientRect().height > 0 && e.innerText.includes("选择类目")),
+    undefined,
+    { timeout: 8000 }
+  );
+
+  // 候选：智能推荐/最近创建里的面包屑项（服装 > ... > 卫衣），逐个点选，直到“已选”归一化后包含目标路径
+  const candidateCount = await page.evaluate(() => {
+    const modal = [...document.querySelectorAll(".ecom-g-modal")].find((e) => e.getBoundingClientRect().height > 0);
+    if (!modal) return 0;
+    const items = [...modal.querySelectorAll(".style_item__vB81m")].filter((e) => {
+      const r = e.getBoundingClientRect();
+      return r.width > 0 && r.height > 0 && (e.innerText || "").includes(">");
+    });
+    return items.length;
+  });
+  if (!candidateCount) throw new Error("类目弹窗未找到推荐项");
+  let matched = false;
+  let lastSel = "";
+  for (let i = 0; i < candidateCount; i++) {
+    const rect = await page.evaluate((idx) => {
+      const modal = [...document.querySelectorAll(".ecom-g-modal")].find((e) => e.getBoundingClientRect().height > 0);
+      const items = [...modal.querySelectorAll(".style_item__vB81m")].filter((e) => {
+        const r = e.getBoundingClientRect();
+        return r.width > 0 && r.height > 0 && (e.innerText || "").includes(">");
+      });
+      const el = items[idx];
+      if (!el) return null;
+      el.scrollIntoView({ block: "center" });
+      const r = el.getBoundingClientRect();
+      return { x: r.x + r.width / 2, y: r.y + r.height / 2, text: el.innerText.trim() };
+    }, i);
+    if (!rect) continue;
+    await page.mouse.click(rect.x, rect.y, { label: "类目推荐 " + rect.text });
+    await page.waitForTimeout(550);
+    const sel = await page.evaluate(() => {
+      const modal = [...document.querySelectorAll(".ecom-g-modal")].find((e) => e.getBoundingClientRect().height > 0);
+      if (!modal) return "";
+      const el = modal.querySelector('[class*="selectedCategory"]');
+      return el ? el.innerText.replace(/\s+/g, "") : "";
+    });
+    lastSel = sel;
+    if (normText(sel).includes(targetNorm)) {
+      matched = true;
+      break;
+    }
+  }
+  if (!matched) throw new Error(`类目推荐未命中 ${targetPath}；最后已选=${lastSel}`);
+  const okRect = await page.evaluate(() => {
+    const modal = [...document.querySelectorAll(".ecom-g-modal")].find((e) => e.getBoundingClientRect().height > 0);
+    if (!modal) return null;
+    const b = [...modal.querySelectorAll("button")].find((x) => ["确认", "确定"].includes((x.innerText || "").trim()));
+    if (!b) return null;
+    b.scrollIntoView({ block: "center" });
+    const r = b.getBoundingClientRect();
+    return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+  });
+  await clickAt(page, okRect, "确认类目");
+  await page.waitForFunction(
+    ({ n }) => {
+      const modal = [...document.querySelectorAll(".ecom-g-modal")].some((e) => e.getBoundingClientRect().height > 0 && e.innerText.includes("选择类目"));
+      const cat = document.querySelector('[attr-field-id="商品类目"]') || document.querySelector('[class*="categorySelectorV2"]');
+      return !modal && cat && cat.innerText.replace(/\s+/g, "").includes(n);
+    },
+    { n: targetNorm },
+    { timeout: 8000 }
+  );
+  return { skipped: false, category: targetPath };
+}
+
+// 受控输入：先滚动到可见，再用真实鼠标点击 + 键盘输入/清空（比 page.fill 更贴近用户，能触发 React onChange）
+export async function typeIntoRect(page, rect, text) {
+  if (!rect) throw new Error("输入框不存在");
+  await page.mouse.click(rect.x, rect.y);
+  await page.waitForTimeout(120);
+  await page.keyboard.press("Control+A");
+  if (text === "" || text === null || text === undefined) {
+    await page.keyboard.press("Backspace");
+  } else {
+    await page.keyboard.type(String(text), { delay: 40 });
+  }
+  await page.waitForTimeout(120);
+}

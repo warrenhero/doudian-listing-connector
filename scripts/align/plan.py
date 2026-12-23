@@ -167,6 +167,101 @@ def build_plan(target: dict, snapshot: dict, mapping: dict) -> dict:
     return {"ops": ops, "unchanged": unchanged, "blocked": blocked}
 
 
+def _brief_entries(entries: list[dict]) -> str:
+    if not entries:
+        return "空"
+    parts = []
+    for e in entries:
+        val = e.get("value")
+        if val in (None, "", []):
+            val = e.get("name")
+        if val in (None, "", []):
+            continue
+        if isinstance(val, (list, tuple)):
+            val = "/".join(str(x) for x in val)
+        if isinstance(val, dict):
+            val = json.dumps(val, ensure_ascii=False, sort_keys=True)
+        parts.append(str(val))
+    return "、".join(p for p in parts if p) or "空"
+
+
+def describe_ops(plan: dict, target: dict | None = None, snapshot: dict | None = None) -> list[dict]:
+    """把 ops 展开为人可核对的明细：属性映射属性名，每条带 from → to。"""
+    target = target or {}
+    snapshot = snapshot or {}
+    snap_skus = {int(s.get("sku_id") or 0): s for s in snapshot.get("skus") or []}
+    name_by_pid = {str(k): str(v) for k, v in (target.get("property_name_by_pid") or {}).items()}
+    for pid, name in (target.get("cleared_name_by_pid") or {}).items():
+        name_by_pid.setdefault(str(pid), str(name))
+    cur_fmt_by_pid: dict[int, list[dict]] = {}
+    for e in snapshot.get("format_new") or []:
+        cur_fmt_by_pid.setdefault(int(e.get("property_id") or 0), []).append(e)
+    cur_img = snapshot.get("images") or {}
+    cur_pp = snapshot.get("property_pics") or {}
+
+    out: list[dict] = []
+    for op in plan.get("ops") or []:
+        kind = op.get("kind")
+        if kind in ("sku_price", "sku_stock", "sku_code"):
+            sk = snap_skus.get(int(op.get("sku_id") or 0)) or {}
+            field = {"sku_price": "price", "sku_stock": "stock", "sku_code": "code"}[kind]
+            out.append({
+                "kind": kind, "sku_id": op.get("sku_id"), "sku_code": op.get("sku_code"),
+                "attrs": sk.get("attrs") or {},
+                "field": field, "from": sk.get(field), "to": op.get("to"),
+                "summary": f"{op.get('sku_code') or op.get('sku_id')} {field}: {sk.get(field)} → {op.get('to')}",
+            })
+        elif kind == "title_group":
+            out.append({
+                "kind": kind, "from": _norm_tg(snapshot.get("title_group")), "to": _norm_tg(op.get("to")),
+                "summary": f"标题组: {_norm_tg(snapshot.get('title_group')).get('name')} → {_norm_tg(op.get('to')).get('name')}",
+            })
+        elif kind == "images":
+            for bucket, to_val in (op.get("to") or {}).items():
+                from_val = cur_img.get(bucket)
+                n_from = len(from_val) if isinstance(from_val, list) else (1 if from_val else 0)
+                n_to = len(to_val) if isinstance(to_val, list) else (1 if to_val else 0)
+                out.append({
+                    "kind": kind, "bucket": bucket, "from": from_val, "to": to_val,
+                    "summary": f"图片[{bucket}]: {n_from} 张 → {n_to} 张",
+                })
+        elif kind == "freight":
+            out.append({"kind": kind, "from": snapshot.get("freight_id"), "to": op.get("to"),
+                        "summary": f"运费模板: {snapshot.get('freight_id')} → {op.get('to')}"})
+        elif kind == "delivery":
+            out.append({"kind": kind, "from": snapshot.get("delivery_delay_day"), "to": op.get("to"),
+                        "summary": f"发货时效: {snapshot.get('delivery_delay_day')} → {op.get('to')}"})
+        elif kind == "size_info":
+            out.append({"kind": kind, "from": snapshot.get("size_info_template_id"), "to": op.get("to"),
+                        "summary": f"尺码表模板: {snapshot.get('size_info_template_id')} → {op.get('to')}"})
+        elif kind == "format_new":
+            tgt_ops = target.get("format_new_ops") or {}
+            for pid in op.get("changed") or []:
+                pid = int(pid)
+                frm = _four_entries(cur_fmt_by_pid.get(pid, []))
+                to_entries = tgt_ops.get(pid) or tgt_ops.get(str(pid)) or []
+                to_four = _four_entries(to_entries)
+                pname = name_by_pid.get(str(pid), str(pid))
+                out.append({
+                    "kind": kind, "property_id": pid, "property_name": pname,
+                    "from": frm, "to": to_four,
+                    "summary": f"{pname}({pid}): {_brief_entries(frm)} → {_brief_entries(to_four)}",
+                })
+        elif kind == "property_pics":
+            for pid, val in (op.get("to") or {}).items():
+                to_urls = (val or {}).get("urls") if isinstance(val, dict) else val
+                from_urls = cur_pp.get(str(pid)) or []
+                pname = name_by_pid.get(str(pid), str(pid))
+                out.append({
+                    "kind": kind, "property_id": pid, "property_name": pname,
+                    "from": from_urls, "to": list(to_urls or []),
+                    "summary": f"属性图[{pname}({pid})]: {len(from_urls)} 张 → {len(to_urls or [])} 张",
+                })
+        else:
+            out.append(dict(op))
+    return out
+
+
 def plan_hash(plan: dict) -> str:
     text = json.dumps(plan.get("ops") or [], sort_keys=True, separators=(",", ":"), ensure_ascii=False)
     return hashlib.sha256(text.encode("utf-8")).hexdigest()[:16]

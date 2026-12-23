@@ -330,10 +330,12 @@ def build_job(ticket: dict, *, images_dir: str | None = None) -> dict:
 
 def main(argv: list[str] | None = None, *, repo=None, config: dict | None = None, mapping: dict | None = None) -> dict:
     p = argparse.ArgumentParser(prog="ticket")
-    p.add_argument("--product", required=True)
+    p.add_argument("--product", action="append", required=True, help="商品资料 rid 或款式键；可重复传多个进入批量模式")
     p.add_argument("--material-urls", default=None)
-    p.add_argument("--images-dir", default=None, help="本地素材目录（main*.jpg / detail*.jpg / main_3_4*.jpg / white*.jpg）")
-    p.add_argument("--job-out", default=None, help="输出浏览器唯一执行 job JSON 到该路径")
+    p.add_argument("--images-dir", default=None, help="本地素材目录（main*.jpg / detail*.jpg / main_3_4*.jpg / white*.jpg），单款模式")
+    p.add_argument("--job-out", default=None, help="输出浏览器唯一执行 job JSON 到该路径，单款模式")
+    p.add_argument("--job-out-dir", default=None, help="批量模式输出目录：每款写 <款式键>.json")
+    p.add_argument("--images-root", default=None, help="批量模式素材根目录：按 <root>/<款式键>/03_成图 或 <root>/<款式键> 自动查找图片")
     try:
         ns = p.parse_args(argv)
     except SystemExit as exc:
@@ -344,63 +346,123 @@ def main(argv: list[str] | None = None, *, repo=None, config: dict | None = None
         from scripts.common.base_bootstrap import ensure_base
         config = ensure_base(config)
         repo = BaseRepo(config["base_token"], config["tables"])
+
     products = repo.list_records("products")
-    prod = next((r for r in products if ns.product in (str(r.get("record_id") or ""), str(r.get("款式键") or ""))), None)
-    if prod is None:
-        raise UsageError(f"商品资料未找到: {ns.product}")
-    rid = str(prod.get("record_id"))
+    picked: list[dict] = []
+    seen_rids: set[str] = set()
+    for token in ns.product or []:
+        hits = [r for r in products if token in (str(r.get("record_id") or ""), str(r.get("款式键") or ""))]
+        if not hits:
+            raise UsageError(f"商品资料未找到: {token}")
+        for hit in hits:
+            rid_hit = str(hit.get("record_id"))
+            if rid_hit not in seen_rids:
+                seen_rids.add(rid_hit)
+                picked.append(hit)
+    batch_mode = len(picked) > 1 or len(ns.product or []) > 1
+    if batch_mode and ns.material_urls:
+        raise UsageError("批量模式不支持 --material-urls，请按单款模式传")
 
-    def linked(row, key):
-        val = row.get(key)
-        ids = [str(x.get("id")) for x in val if isinstance(x, dict) and "id" in x] if isinstance(val, list) else []
-        return rid in ids
+    def _ids(val):
+        return [str(x.get("id")) for x in val if isinstance(x, dict) and "id" in x] if isinstance(val, list) else []
 
-    field_rows = {str(r.get("字段键")): r for r in repo.list_records("field_rows") if linked(r, "款") and r.get("字段键")}
-    sku_rows = [r for r in repo.list_records("skus") if linked(r, "关联商品")]
+    # 全表只读一次，内存按款分组
+    fields_by_rid: dict[str, dict[str, dict]] = {}
+    for r in repo.list_records("field_rows"):
+        key = str(r.get("字段键") or "")
+        if not key:
+            continue
+        for rid_k in _ids(r.get("款")):
+            fields_by_rid.setdefault(rid_k, {})[key] = r
+    skus_by_rid: dict[str, list[dict]] = {}
+    for r in repo.list_records("skus"):
+        for rid_k in _ids(r.get("关联商品")):
+            skus_by_rid.setdefault(rid_k, []).append(r)
+    snap_index = _snapshot_index(config)
+
     material_urls = None
     if ns.material_urls:
         raw = Path(ns.material_urls[1:]).read_text(encoding="utf-8") if ns.material_urls.startswith("@") else ns.material_urls
         material_urls = json.loads(raw)
-    category_path = str(prod.get("类目") or "")
-    cached = _cached_snapshot(config, category_path)
-    snapshot = {"category_leaf_id": int((cached or {}).get("category_leaf_id") or 0),
-                "category_path": str((cached or {}).get("category_path") or category_path)}
-    schema_props: list[dict] = []
-    if cached:
-        try:
-            from scripts.rules import fetch
-            schema_props = fetch.snapshot_to_schema_props(cached)
-        except Exception:
-            schema_props = []
-    ticket = build_ticket(repo, rid, field_rows=field_rows, sku_rows=sku_rows, schema_props=schema_props,
-                          snapshot=snapshot, mapping=mapping, config=config,
-                          material_urls=material_urls, product=prod)
-    if ns.job_out:
-        job = build_job(ticket, images_dir=ns.images_dir)
-        out_path = Path(ns.job_out).expanduser()
-        out_path.parent.mkdir(parents=True, exist_ok=True)
-        out_path.write_text(json.dumps(job, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-        ticket["job_out"] = str(out_path)
-        ticket["job_ticket_hash"] = job["ticket_hash"]
-    return ticket
+
+    def build_for(prod: dict) -> dict:
+        rid = str(prod.get("record_id"))
+        category_path = str(prod.get("类目") or "")
+        cached = snap_index.get(category_path)
+        if cached is None:
+            cached = _cached_snapshot(config, category_path)
+        snapshot = {"category_leaf_id": int((cached or {}).get("category_leaf_id") or 0),
+                    "category_path": str((cached or {}).get("category_path") or category_path)}
+        schema_props: list[dict] = []
+        if cached:
+            try:
+                from scripts.rules import fetch
+                schema_props = fetch.snapshot_to_schema_props(cached)
+            except Exception:
+                schema_props = []
+        return build_ticket(repo, rid, field_rows=fields_by_rid.get(rid, {}),
+                            sku_rows=skus_by_rid.get(rid, []), schema_props=schema_props,
+                            snapshot=snapshot, mapping=mapping, config=config,
+                            material_urls=material_urls, product=prod)
+
+    if not batch_mode:
+        prod = picked[0]
+        ticket = build_for(prod)
+        if ns.job_out:
+            job = build_job(ticket, images_dir=ns.images_dir)
+            out_path = Path(ns.job_out).expanduser()
+            out_path.parent.mkdir(parents=True, exist_ok=True)
+            out_path.write_text(json.dumps(job, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+            ticket["job_out"] = str(out_path)
+            ticket["job_ticket_hash"] = job["ticket_hash"]
+        return ticket
+
+    tickets: list[dict] = []
+    for prod in picked:
+        ticket = build_for(prod)
+        if ns.job_out_dir:
+            style = str(prod.get("款式键") or prod.get("record_id") or "style")
+            safe = re.sub(r"[^0-9A-Za-z_\-\u4e00-\u9fff]+", "_", style) or "style"
+            images_dir = None
+            if ns.images_root:
+                root = Path(ns.images_root).expanduser() / style
+                for cand in (root / "03_成图", root / "成图", root):
+                    if cand.is_dir():
+                        images_dir = str(cand)
+                        break
+            job = build_job(ticket, images_dir=images_dir)
+            out_dir = Path(ns.job_out_dir).expanduser()
+            out_dir.mkdir(parents=True, exist_ok=True)
+            out_path = out_dir / f"{safe}.json"
+            out_path.write_text(json.dumps(job, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+            ticket["job_out"] = str(out_path)
+            ticket["job_ticket_hash"] = job["ticket_hash"]
+        tickets.append(ticket)
+    return {"ok": True, "count": len(tickets), "tickets": tickets}
 
 
-def _cached_snapshot(config: dict, category_path: str) -> dict | None:
-    if not category_path:
-        return None
+def _snapshot_index(config: dict) -> dict[str, dict]:
+    """一次扫描规则缓存，返回 类目路径→快照；批量生成工单时复用。"""
     home = Path(config.get("home_dir", "~/.doudian-listing-connector")).expanduser()
     root = home / "rules-cache"
+    index: dict[str, dict] = {}
     if not root.is_dir():
-        return None
+        return index
     for fp in root.rglob("*.json"):
         try:
             obj = json.loads(fp.read_text(encoding="utf-8"))
         except (ValueError, OSError):
             continue
         snap = obj.get("snapshot") if isinstance(obj, dict) else None
-        if isinstance(snap, dict) and snap.get("category_path") == category_path and snap.get("category_leaf_id"):
-            return snap
-    return None
+        if isinstance(snap, dict) and snap.get("category_path") and snap.get("category_leaf_id"):
+            index.setdefault(str(snap["category_path"]), snap)
+    return index
+
+
+def _cached_snapshot(config: dict, category_path: str) -> dict | None:
+    if not category_path:
+        return None
+    return _snapshot_index(config).get(category_path)
 
 
 if __name__ == "__main__":
