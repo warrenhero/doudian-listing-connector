@@ -1,0 +1,87 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v[0-9]+.[0-9]+.[0-9]+'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install pytest
+        run: python -m pip install --upgrade pip pytest
+
+      - name: Run tests
+        run: python -m pytest tests -q
+
+  release:
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Validate tag format
+        run: |
+          if ! [[ "${GITHUB_REF_NAME}" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Tag ${GITHUB_REF_NAME} does not match vX.Y.Z"
+            exit 1
+          fi
+
+      - name: Build skill bundle
+        run: |
+          python - <<'PY'
+          import os
+          import zipfile
+          from pathlib import Path
+
+          tag = os.environ["GITHUB_REF_NAME"]
+          prefix = Path(f"doudian-listing-connector-{tag}")
+          out = Path("dist") / f"doudian-listing-connector-{tag}.zip"
+          out.parent.mkdir(parents=True, exist_ok=True)
+
+          skip_dirs = {"__pycache__", ".pytest_cache"}
+          entries = ["SKILL.md", "README.md", "scripts", "resources"]
+
+          with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as zf:
+              for name in entries:
+                  p = Path(name)
+                  if p.is_file():
+                      zf.write(p, prefix / p)
+                      continue
+                  for f in sorted(p.rglob("*")):
+                      if f.is_dir() or skip_dirs & set(f.parts) or f.suffix in {".pyc", ".pyo"}:
+                          continue
+                      zf.write(f, prefix / f)
+
+          print(f"built {out} ({out.stat().st_size} bytes)")
+          PY
+
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "${GITHUB_REF_NAME}" "dist/doudian-listing-connector-${GITHUB_REF_NAME}.zip" \
+            --title "${GITHUB_REF_NAME}" \
+            --generate-notes \
+            --verify-tag
