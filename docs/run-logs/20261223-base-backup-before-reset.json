@@ -1,0 +1,1025 @@
+{
+  "field_rows": {
+    "ok": true,
+    "identity": "user",
+    "data": {
+      "data": [
+        [
+          "货号",
+          "wt26101392",
+          "wt26101392",
+          [
+            {
+              "id": "reczz28oZDoLdflh"
+            }
+          ],
+          [
+            "ERP"
+          ],
+          [
+            "已填"
+          ]
+        ],
+        [
+          "类目",
+          "wt26101392",
+          "1000003351",
+          [
+            {
+              "id": "reczz28oZDoLdflh"
+            }
+          ],
+          [
+            "看图"
+          ],
+          [
+            "已填"
+          ]
+        ],
+        [
+          "面料材质",
+          "wt26101392",
+          "44.6%棉 55.4%低弹丝",
+          [
+            {
+              "id": "reczz28oZDoLdflh"
+            }
+          ],
+          [
+            "ERP"
+          ],
+          [
+            "已填"
+          ]
+        ],
+        [
+          "里料材质",
+          "wt26101392",
+          "[\"棉\", \"涤纶\", \"氨纶\"]",
+          [
+            {
+              "id": "reczz28oZDoLdflh"
+            }
+          ],
+          [
+            "ERP"
+          ],
+          [
+            "已填"
+          ]
+        ],
+        [
+          "里料材质成分含量",
+          "wt26101392",
+          "棉65% 涤纶30% 氨纶5%",
+          [
+            {
+              "id": "reczz28oZDoLdflh"
+            }
+          ],
+          [
+            "ERP"
+          ],
+          [
+            "已填"
+          ]
+        ],
+        [
+          "品牌",
+          "wt26101392",
+          "ANGE QUYANG",
+          [
+            {
+              "id": "reczz28oZDoLdflh"
+            }
+          ],
+          [
+            "默认值"
+          ],
+          [
+            "已填"
+          ]
+        ],
+        [
+          "包邮",
+          "wt26101392",
+          "包邮",
+          [
+            {
+              "id": "reczz28oZDoLdflh"
+            }
+          ],
+          [
+            "默认值"
+          ],
+          [
+            "已填"
+          ]
+        ],
+        [
+          "服饰工艺",
+          "wt26101392",
+          "刺绣",
+          [
+            {
+              "id": "reczz28oZDoLdflh"
+            }
+          ],
+          [
+            "看图"
+          ],
+          [
+            "已填"
+          ]
+        ],
+        [
+          "领型",
+          "wt26101392",
+          "连帽",
+          [
+            {
+              "id": "reczz28oZDoLdflh"
+            }
+          ],
+          [
+            "看图"
+          ],
+          [
+            "已填"
+          ]
+        ],
+        [
+          "服装版型",
+          "wt26101392",
+          "宽松型",
+          [
+            {
+              "id": "reczz28oZDoLdflh"
+            }
+          ],
+          [
+            "看图"
+          ],
+          [
+            "已填"
+          ]
+        ],
+        [
+          "袖型",
+          "wt26101392",
+          "落肩袖",
+          [
+            {
+              "id": "reczz28oZDoLdflh"
+            }
+          ],
+          [
+            "看图"
+          ],
+          [
+            "已填"
+          ]
+        ],
+        [
+          "衣门襟",
+          "wt26101392",
+          "拉链",
+          [
+            {
+              "id": "reczz28oZDoLdflh"
+            }
+          ],
+          [
+            "看图"
+          ],
+          [
+            "已填"
+          ]
+        ],
+        [
+          "款式",
+          "wt26101392",
+          "开衫",
+          [
+            {
+              "id": "reczz28oZDoLdflh"
+            }
+          ],
+          [
+            "看图"
+          ],
+          [
+            "已填"
+          ]
+        ],
+        [
+          "袖长",
+          "wt26101392",
+          "长袖",
+          [
+            {
+              "id": "reczz28oZDoLdflh"
+            }
+          ],
+          [
+            "看图"
+          ],
+          [
+            "已填"
+          ]
+        ],
+        [
+          "图案",
+          "wt26101392",
+          null,
+          [
+            {
+              "id": "reczz28oZDoLdflh"
+            }
+          ],
+          null,
+          null
+        ],
+        [
+          "组合件数",
+          "wt26101392",
+          "单件",
+          [
+            {
+              "id": "reczz28oZDoLdflh"
+            }
+          ],
+          [
+            "看图"
+          ],
+          [
+            "已填"
+          ]
+        ],
+        [
+          "是否带帽子",
+          "wt26101392",
+          "是",
+          [
+            {
+              "id": "reczz28oZDoLdflh"
+            }
+          ],
+          [
+            "看图"
+          ],
+          [
+            "已填"
+          ]
+        ],
+        [
+          "服装口袋样式",
+          "wt26101392",
+          "明缉线贴袋",
+          [
+            {
+              "id": "reczz28oZDoLdflh"
+            }
+          ],
+          [
+            "看图"
+          ],
+          [
+            "已填"
+          ]
+        ],
+        [
+          "厚度",
+          "wt26101392",
+          "常规款",
+          [
+            {
+              "id": "reczz28oZDoLdflh"
+            }
+          ],
+          [
+            "看图"
+          ],
+          [
+            "已填"
+          ]
+        ],
+        [
+          "衣长",
+          "wt26101392",
+          "常规款",
+          [
+            {
+              "id": "reczz28oZDoLdflh"
+            }
+          ],
+          [
+            "默认值"
+          ],
+          [
+            "已填"
+          ]
+        ],
+        [
+          "适用年龄",
+          "wt26101392",
+          "18岁以上",
+          [
+            {
+              "id": "reczz28oZDoLdflh"
+            }
+          ],
+          [
+            "默认值"
+          ],
+          [
+            "已填"
+          ]
+        ],
+        [
+          "适用季节",
+          "wt26101392",
+          "秋冬",
+          [
+            {
+              "id": "reczz28oZDoLdflh"
+            }
+          ],
+          [
+            "默认值"
+          ],
+          [
+            "已填"
+          ]
+        ],
+        [
+          "风格",
+          "wt26101392",
+          "休闲风",
+          [
+            {
+              "id": "reczz28oZDoLdflh"
+            }
+          ],
+          [
+            "默认值"
+          ],
+          [
+            "已填"
+          ]
+        ],
+        [
+          "适用人群",
+          "wt26101392",
+          "女",
+          [
+            {
+              "id": "reczz28oZDoLdflh"
+            }
+          ],
+          [
+            "默认值"
+          ],
+          [
+            "已填"
+          ]
+        ],
+        [
+          "产地",
+          "wt26101392",
+          "中国大陆",
+          [
+            {
+              "id": "reczz28oZDoLdflh"
+            }
+          ],
+          [
+            "默认值"
+          ],
+          [
+            "已填"
+          ]
+        ],
+        [
+          "上市时间",
+          "wt26101392",
+          "2026",
+          [
+            {
+              "id": "reczz28oZDoLdflh"
+            }
+          ],
+          [
+            "默认值"
+          ],
+          [
+            "已填"
+          ]
+        ],
+        [
+          "草稿价",
+          "wt26101392",
+          "99999",
+          [
+            {
+              "id": "reczz28oZDoLdflh"
+            }
+          ],
+          [
+            "默认值"
+          ],
+          [
+            "已填"
+          ]
+        ],
+        [
+          "初始库存",
+          "wt26101392",
+          "0",
+          [
+            {
+              "id": "reczz28oZDoLdflh"
+            }
+          ],
+          [
+            "默认值"
+          ],
+          [
+            "已填"
+          ]
+        ],
+        [
+          "身高",
+          "wt26101392",
+          "{\"最小\": 155, \"最大\": 175}",
+          [
+            {
+              "id": "reczz28oZDoLdflh"
+            }
+          ],
+          [
+            "默认值"
+          ],
+          [
+            "已填"
+          ]
+        ],
+        [
+          "体重区间",
+          "wt26101392",
+          "{\"XS\": {\"最小\": 80, \"最大\": 95}, \"S\": {\"最小\": 95, \"最大\": 105}, \"M\": {\"最小\": 105, \"最大\": 115}, \"L\": {\"最小\": 115, \"最大\": 130}}",
+          [
+            {
+              "id": "reczz28oZDoLdflh"
+            }
+          ],
+          [
+            "默认值"
+          ],
+          [
+            "已填"
+          ]
+        ],
+        [
+          "首次上新现货发货时间",
+          "wt26101392",
+          "{\"小时\": 48}",
+          [
+            {
+              "id": "reczz28oZDoLdflh"
+            }
+          ],
+          [
+            "默认值"
+          ],
+          [
+            "已填"
+          ]
+        ],
+        [
+          "弹力",
+          "wt26101392",
+          "微弹力",
+          [
+            {
+              "id": "reczz28oZDoLdflh"
+            }
+          ],
+          [
+            "ERP"
+          ],
+          [
+            "已填"
+          ]
+        ]
+      ],
+      "field_id_list": [
+        "fldO811hrN",
+        "fld4LqM4FB",
+        "fldFEZ49gs",
+        "fldnWil87h",
+        "fldYAmyq2q",
+        "fldYKXJieg"
+      ],
+      "field_type_list": [
+        "text",
+        "formula",
+        "text",
+        "link",
+        "select",
+        "select"
+      ],
+      "fields": [
+        "字段键",
+        "款式键",
+        "值",
+        "款",
+        "来源",
+        "状态"
+      ],
+      "has_more": false,
+      "query_context": {
+        "field_scope": "all_fields",
+        "record_scope": "all_records"
+      },
+      "record_id_list": [
+        "reczz28oZDtBNhtj",
+        "reczz28oZDtBKJX1",
+        "reczz28oZDtBMs1C",
+        "reczz28oZDtBLBLY",
+        "reczz28oZDtBLttw",
+        "reczz28oZDtBM9UQ",
+        "reczz28oZDtBKRMo",
+        "reczz28oZDtBMuWa",
+        "reczz28oZDtBMvDO",
+        "reczz28oZDtBN4Mb",
+        "reczz28oZDtBMgOO",
+        "reczz28oZDtBLUij",
+        "reczz28oZDtBO5So",
+        "reczz28oZDtBLUnj",
+        "reczz28oZDtBMF5I",
+        "reczz28oZDtBO7JP",
+        "reczz28oZDtBMigG",
+        "reczz28oZDtBOFfL",
+        "reczz28oZDtBMzqI",
+        "reczz28oZDtBLoZa",
+        "reczz28oZDtBN9MZ",
+        "reczz28oZDtBMTPf",
+        "reczz28oZDtBO5GP",
+        "reczz28oZDtBOEwO",
+        "reczz28oZDtBNRSg",
+        "reczz28oZDtBNJoV",
+        "reczz28oZDtBKOpm",
+        "reczz28oZDtBMZCS",
+        "reczz28oZDtBMJ7n",
+        "reczz28oZDtBLF7O",
+        "reczz28oZDtBLwh5",
+        "reczz28oZDtBLpyC"
+      ],
+      "rev": 8,
+      "timezone": "Asia/Shanghai"
+    }
+  },
+  "skus": {
+    "ok": true,
+    "identity": "user",
+    "data": {
+      "data": [
+        [
+          "wt2610139201",
+          [
+            {
+              "id": "reczz28oZDoLdflh"
+            }
+          ],
+          "蓝色",
+          "XS"
+        ],
+        [
+          "wt2610139202",
+          [
+            {
+              "id": "reczz28oZDoLdflh"
+            }
+          ],
+          "蓝色",
+          "S"
+        ],
+        [
+          "wt2610139203",
+          [
+            {
+              "id": "reczz28oZDoLdflh"
+            }
+          ],
+          "蓝色",
+          "M"
+        ],
+        [
+          "wt2610139204",
+          [
+            {
+              "id": "reczz28oZDoLdflh"
+            }
+          ],
+          "蓝色",
+          "L"
+        ]
+      ],
+      "field_id_list": [
+        "fldcITdSEQ",
+        "fldCTbLi2n",
+        "fldP64QVm0",
+        "fldvtfRgXH"
+      ],
+      "field_type_list": [
+        "text",
+        "link",
+        "text",
+        "text"
+      ],
+      "fields": [
+        "商品编码",
+        "关联商品",
+        "颜色",
+        "尺码"
+      ],
+      "has_more": false,
+      "query_context": {
+        "field_scope": "all_fields",
+        "record_scope": "all_records"
+      },
+      "record_id_list": [
+        "reczz28oZDwGoFtB",
+        "reczz28oZDwGoTZl",
+        "reczz28oZDwGpcKk",
+        "reczz28oZDwGoPuT"
+      ],
+      "rev": 2,
+      "timezone": "Asia/Shanghai"
+    }
+  },
+  "runs": {
+    "ok": true,
+    "identity": "user",
+    "data": {
+      "data": [
+        [
+          "b9e149271d12fd8c",
+          "3860049392476226009",
+          "2026-12-22T18:48:00+08:00",
+          null,
+          [
+            {
+              "id": "reczz28oZDoLdflh"
+            }
+          ],
+          "{\"backup\": \"C:\\\\Users\\\\69467\\\\.doudian-listing-connector\\\\backup\\\\3860049392476226009-20261222T1734270800.json\", \"verified\": true, \"ops\": 1}",
+          "342db36794b54671",
+          "{\"diffs\": [], \"unchanged\": [\"sku:3402540310843429:price\", \"sku:3402540310843429:stock\", \"sku:3402540310843429:code\", \"sku:3402540310843685:price\", \"sku:3402540310843685:stock\", \"sku:3402540310843685:code\", \"sku:3402540310843941:price\", \"sku:3402540310843941:stock\", \"sku:3402540310843941:code\", \"sku:3402540310844197:price\", \"sku:3402540310844197:stock\", \"sku:3402540310844197:code\", \"title_group\", \"freight\", \"delivery\"]}",
+          "{\"total_seconds\": 3.266}",
+          "深圳ANGE服饰5号店",
+          [
+            "已存草稿"
+          ]
+        ],
+        [
+          "05c381b3f3498c1c",
+          "3860049392476226009",
+          "2026-12-23T13:45:50+08:00",
+          null,
+          [
+            {
+              "id": "reczz28oZDoLdflh"
+            }
+          ],
+          "{\"backup\": null, \"verified\": true, \"ops\": 0}",
+          "4f53cda18c2baa0c",
+          "{\"diffs\": [], \"unchanged\": [\"sku:3402540310843429:price\", \"sku:3402540310843429:stock\", \"sku:3402540310843429:code\", \"sku:3402540310843685:price\", \"sku:3402540310843685:stock\", \"sku:3402540310843685:code\", \"sku:3402540310843941:price\", \"sku:3402540310843941:stock\", \"sku:3402540310843941:code\", \"sku:3402540310844197:price\", \"sku:3402540310844197:stock\", \"sku:3402540310844197:code\", \"title_group\", \"freight\", \"delivery\", \"format_new:241,419,660,680,714,784,785,820,1343,1825,1829,1880,1896,2199,2549,2592,2595,2625,2903,3035,3059,3171,4495\"]}",
+          "{\"total_seconds\": 0.0}",
+          "深圳ANGE服饰5号店",
+          [
+            "已存草稿"
+          ]
+        ]
+      ],
+      "field_id_list": [
+        "fld62Jq81H",
+        "fld4yn0DzE",
+        "fldC8G0NWv",
+        "flddQKsf3t",
+        "fldGVrkYE8",
+        "fldMJQ83hP",
+        "fldoNfEGxd",
+        "fldrWOqBrL",
+        "fldsj8hSwl",
+        "fldTVonXfS",
+        "fldx0VF9Lm"
+      ],
+      "field_type_list": [
+        "text",
+        "text",
+        "created_at",
+        "text",
+        "link",
+        "text",
+        "text",
+        "text",
+        "text",
+        "text",
+        "select"
+      ],
+      "fields": [
+        "流水键",
+        "草稿ID",
+        "创建时间",
+        "草稿URL",
+        "关联商品",
+        "技术证据",
+        "计划Hash",
+        "核对结果JSON",
+        "阶段耗时JSON",
+        "店铺",
+        "状态"
+      ],
+      "has_more": false,
+      "query_context": {
+        "field_scope": "all_fields",
+        "record_scope": "all_records"
+      },
+      "record_id_list": [
+        "reczz28oZDzQ8kNI",
+        "reczz28osbvEfKel"
+      ],
+      "rev": 4,
+      "timezone": "Asia/Shanghai"
+    }
+  },
+  "products": {
+    "ok": true,
+    "identity": "user",
+    "data": {
+      "data": [
+        [
+          "wt26101392",
+          "sha256:a5860f6a185bbc808afeb81abed8061c6552a211c9e90b6141d8ed776edd066a",
+          [
+            {
+              "id": "reczz28oZDtBNhtj"
+            },
+            {
+              "id": "reczz28oZDtBKJX1"
+            },
+            {
+              "id": "reczz28oZDtBMs1C"
+            },
+            {
+              "id": "reczz28oZDtBLBLY"
+            },
+            {
+              "id": "reczz28oZDtBLttw"
+            },
+            {
+              "id": "reczz28oZDtBM9UQ"
+            },
+            {
+              "id": "reczz28oZDtBKRMo"
+            },
+            {
+              "id": "reczz28oZDtBMuWa"
+            },
+            {
+              "id": "reczz28oZDtBMvDO"
+            },
+            {
+              "id": "reczz28oZDtBN4Mb"
+            },
+            {
+              "id": "reczz28oZDtBMgOO"
+            },
+            {
+              "id": "reczz28oZDtBLUij"
+            },
+            {
+              "id": "reczz28oZDtBO5So"
+            },
+            {
+              "id": "reczz28oZDtBLUnj"
+            },
+            {
+              "id": "reczz28oZDtBMF5I"
+            },
+            {
+              "id": "reczz28oZDtBO7JP"
+            },
+            {
+              "id": "reczz28oZDtBMigG"
+            },
+            {
+              "id": "reczz28oZDtBOFfL"
+            },
+            {
+              "id": "reczz28oZDtBMzqI"
+            },
+            {
+              "id": "reczz28oZDtBLoZa"
+            },
+            {
+              "id": "reczz28oZDtBN9MZ"
+            },
+            {
+              "id": "reczz28oZDtBMTPf"
+            },
+            {
+              "id": "reczz28oZDtBO5GP"
+            },
+            {
+              "id": "reczz28oZDtBOEwO"
+            },
+            {
+              "id": "reczz28oZDtBNRSg"
+            },
+            {
+              "id": "reczz28oZDtBNJoV"
+            },
+            {
+              "id": "reczz28oZDtBKOpm"
+            },
+            {
+              "id": "reczz28oZDtBMZCS"
+            },
+            {
+              "id": "reczz28oZDtBMJ7n"
+            },
+            {
+              "id": "reczz28oZDtBLF7O"
+            },
+            {
+              "id": "reczz28oZDtBLwh5"
+            },
+            {
+              "id": "reczz28oZDtBLpyC"
+            }
+          ],
+          2,
+          "曲阳 ANGE SUNNY 【宋妍霏同款 低弹丝火柴人刺绣卫衣】",
+          null,
+          [
+            {
+              "id": "reczz28oZDzQ8kNI"
+            },
+            {
+              "id": "reczz28osbvEfKel"
+            }
+          ],
+          "已对齐 1 项；无差异 15 项",
+          [
+            "深圳ANGE服饰5号店"
+          ],
+          [
+            {
+              "id": "reczz28oZDwGoFtB"
+            },
+            {
+              "id": "reczz28oZDwGoTZl"
+            },
+            {
+              "id": "reczz28oZDwGpcKk"
+            },
+            {
+              "id": "reczz28oZDwGoPuT"
+            }
+          ],
+          null,
+          0,
+          "服装 > 女装 > 卫衣",
+          false,
+          [
+            "草稿已保存"
+          ],
+          "3860049392476226009",
+          null,
+          [
+            {
+              "id": "reczz28oZDjiMCKf"
+            }
+          ]
+        ]
+      ],
+      "field_id_list": [
+        "fldGSzubRj",
+        "fld0HFxWYh",
+        "fld3aAat3n",
+        "fld5G56r5N",
+        "fldA5cNdTm",
+        "fldDMx6n2M",
+        "flddWStS77",
+        "fldGitv93t",
+        "fldhyvhb8N",
+        "fldKkUwpp4",
+        "fldMn0WIBT",
+        "fldO63y0yu",
+        "fldRTLlCmE",
+        "fldSdurxY7",
+        "fldsph8xMa",
+        "fldWeznkm8",
+        "fldwREc7RS",
+        "fldYxrTDp6"
+      ],
+      "field_type_list": [
+        "text",
+        "text",
+        "link",
+        "number",
+        "text",
+        "text",
+        "link",
+        "text",
+        "select",
+        "link",
+        "number",
+        "number",
+        "text",
+        "checkbox",
+        "select",
+        "text",
+        "datetime",
+        "link"
+      ],
+      "fields": [
+        "款式键",
+        "规则快照指纹",
+        "关联款字段表",
+        "资料版本号",
+        "标题",
+        "阻塞原因",
+        "关联草稿实验流水",
+        "字段差异摘要",
+        "目标店铺",
+        "关联SKU明细",
+        "运费模板ID",
+        "缺项数",
+        "类目",
+        "归档",
+        "草稿状态",
+        "草稿ID",
+        "归档日期",
+        "批次"
+      ],
+      "has_more": false,
+      "query_context": {
+        "field_scope": "all_fields",
+        "record_scope": "all_records"
+      },
+      "record_id_list": [
+        "reczz28oZDoLdflh"
+      ],
+      "rev": 25,
+      "timezone": "Asia/Shanghai"
+    }
+  },
+  "batches": {
+    "ok": true,
+    "identity": "user",
+    "data": {
+      "data": [
+        [
+          "默认批次",
+          [
+            "深圳ANGE服饰5号店"
+          ],
+          [
+            {
+              "id": "reczz28oZDoLdflh"
+            }
+          ]
+        ]
+      ],
+      "field_id_list": [
+        "fldPl3pDep",
+        "fldRoH8eHr",
+        "fldZ5DxATS"
+      ],
+      "field_type_list": [
+        "text",
+        "select",
+        "link"
+      ],
+      "fields": [
+        "批次号",
+        "目标店铺",
+        "关联商品资料"
+      ],
+      "has_more": false,
+      "query_context": {
+        "field_scope": "all_fields",
+        "record_scope": "all_records"
+      },
+      "record_id_list": [
+        "reczz28oZDjiMCKf"
+      ],
+      "rev": 4,
+      "timezone": "Asia/Shanghai"
+    }
+  }
+}

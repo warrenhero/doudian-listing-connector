@@ -1,0 +1,22 @@
+{"timing": {"stage": "auth", "sec": 0.595}}
+{"timing": {"stage": "snapshot.resolve", "sec": 0.001, "category": 1000003351}}
+[段0] platform_fields: 开始（本次 33 条）
+[段0] platform_fields: 现有 33 条，本次 33 条（新增 0，更新 0）
+{"timing": {"stage": "store.platform_fields", "sec": 1.459, "items": 33}}
+[段0] platform_options: 开始（本次 1029 条）
+[段0] platform_options: 现有 1029 条，本次 1029 条（新增 0，更新 0）
+{"timing": {"stage": "store.platform_options", "sec": 10.16, "items": 1029}}
+[段0] field_rules: 开始（本次 6 条）
+[段0] field_rules: 现有 6 条，本次 6 条（新增 0，更新 0）
+{"timing": {"stage": "store.field_rules", "sec": 1.481, "items": 6}}
+[段0] rule_candidates: 开始（本次 2 条）
+[段0] rule_candidates: 现有 2 条，本次 2 条（新增 0，更新 0）
+{"timing": {"stage": "store.rule_candidates", "sec": 1.661, "items": 2}}
+[段0] rule_gaps: 开始（本次 2 条）
+[段0] rule_gaps: 现有 2 条，本次 2 条（新增 0，更新 0）
+{"timing": {"stage": "store.rule_gaps", "sec": 1.452, "items": 2}}
+[段0] observations: 开始（本次 33 条）
+[段0] observations: 现有 33 条，本次 33 条（新增 0，更新 33）
+[段0] observations: 更新第 1/1 批 33 条完成（33/33）
+{"timing": {"stage": "store.observations", "sec": 4.163, "items": 33}}
+{"timing": {"stage": "store.write_snapshot", "sec": 29.335, "category": 1000003351}}

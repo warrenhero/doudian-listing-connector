@@ -1,0 +1,25 @@
+{
+  "endpoints": {
+    "shop_category": "/shop/getShopCategory",
+    "cate_property": "/product/getCatePropertyV2",
+    "update_rule": "/product/getProductUpdateRule",
+    "brand_list": "/brand/list",
+    "freight_list": "/freightTemplate/list",
+    "product_detail": "/product/detail",
+    "product_edit": "/product/editV2",
+    "sku_price": "/sku/editPrice",
+    "sku_stock": "/sku/syncStock",
+    "sku_code": "/sku/editCode"
+  },
+  "sku_fields": {"price": "price", "stock": "stock_num", "code": "code"},
+  "stock_mode": "absolute",
+  "default_shop": {"name": "深圳ANGE服饰5号店", "group": "深圳ANGE"},
+  "brand": {"fallback_name": "无品牌", "fallback_id": 596120136},
+  "title": {"hanzi_weight": 2},
+  "home_dir": "~/.doudian-listing-connector",
+  "stale_snapshot_max_days": 3,
+  "draft_daily_limit": 50,
+  "draft_max_retry": 3,
+  "align_batch_size": 5,
+  "align_chunk_timeout_sec": 290
+}

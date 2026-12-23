@@ -1,0 +1,3 @@
+{"timing": {"stage": "auth", "sec": 0.285}}
+{"timing": {"stage": "snapshot.resolve", "sec": 2.867, "category": 1000003351}}
+[段0] 快照指纹未变（sha256:a5860f6a185b…），跳过写库（上次落库 2026-12-22T18:48:14+08:00）

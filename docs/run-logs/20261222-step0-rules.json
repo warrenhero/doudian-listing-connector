@@ -1,0 +1,2 @@
+{"ok": true, "fingerprint": "sha256:a5860f6a185bbc808afeb81abed8061c6552a211c9e90b6141d8ed776edd066a", "source": "cache", "changed": false, "warnings": [], "rows": {"platform_fields": 33, "platform_options": 1029, "field_rules": 6, "rule_candidates": 2, "rule_gaps": 2, "observations": 33, "skipped_columns": []}}
+

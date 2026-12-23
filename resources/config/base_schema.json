@@ -1,0 +1,227 @@
+{
+  "base_name": "抖店上新·连接器版",
+  "time_zone": "Asia/Shanghai",
+  "tables": [
+    {
+      "key": "products",
+      "name": "商品资料",
+      "default_view": "商品台账",
+      "fields": [
+        {"name": "款式键", "type": "text"},
+        {"name": "标题", "type": "text"},
+        {"name": "类目", "type": "text"},
+        {"name": "目标店铺", "type": "select", "options": [{"name": "深圳ANGE服饰5号店"}]},
+        {"name": "草稿状态", "type": "select", "options": [{"name": "待建草稿"}, {"name": "草稿已保存"}, {"name": "阻塞"}]},
+        {"name": "草稿ID", "type": "text"},
+        {"name": "资料版本号", "type": "number", "style": {"type": "plain", "precision": 0}},
+        {"name": "规则快照指纹", "type": "text"},
+        {"name": "运费模板ID", "type": "number", "style": {"type": "plain", "precision": 0}},
+        {"name": "缺项数", "type": "number", "style": {"type": "plain", "precision": 0}},
+        {"name": "阻塞原因", "type": "text"},
+        {"name": "字段差异摘要", "type": "text"},
+        {"name": "批次", "type": "link", "link_key": "batches", "reverse_name": "关联商品资料"},
+        {"name": "归档", "type": "checkbox"},
+        {"name": "归档日期", "type": "datetime", "style": {"format": "yyyy/MM/dd"}}
+      ],
+      "views": [
+        {"name": "待补资料", "type": "grid", "filter": {"logic": "and", "conditions": [["缺项数", ">", 0]]}, "sort": [{"field": "缺项数", "desc": true}], "visible_fields": ["款式键", "标题", "目标店铺", "缺项数", "阻塞原因", "资料版本号"]},
+        {"name": "上新进度", "type": "kanban", "group": {"field": "草稿状态", "desc": false}, "visible_fields": ["款式键", "标题", "目标店铺", "草稿ID", "缺项数", "字段差异摘要"]},
+        {"name": "按批次汇总", "type": "grid", "group": {"field": "批次", "desc": false}, "visible_fields": ["款式键", "标题", "目标店铺", "草稿状态", "缺项数", "归档"]}
+      ]
+    },
+    {
+      "key": "batches",
+      "name": "批次表",
+      "default_view": "批次列表",
+      "fields": [
+        {"name": "批次号", "type": "text"},
+        {"name": "目标店铺", "type": "select", "options": [{"name": "深圳ANGE服饰5号店"}]}
+      ]
+    },
+    {
+      "key": "field_rows",
+      "name": "款字段表",
+      "default_view": "字段明细",
+      "fields": [
+        {"name": "字段键", "type": "text"},
+        {"name": "款", "type": "link", "link_key": "products", "reverse_name": "关联款字段表"},
+        {"name": "值", "type": "text"},
+        {"name": "状态", "type": "select", "options": [{"name": "已填"}, {"name": "缺失"}, {"name": "待确认"}]},
+        {"name": "来源", "type": "select", "options": [{"name": "ERP"}, {"name": "看图"}, {"name": "默认值"}, {"name": "人工"}]},
+        {"name": "款式键", "type": "formula", "expression": "[款].[款式键]"}
+      ],
+      "views": [
+        {"name": "按款式筛选", "type": "grid", "filter": {"logic": "and", "conditions": [["款式键", "non_empty"]]}, "sort": [{"field": "字段键", "desc": false}], "visible_fields": ["款式键", "字段键", "值", "状态", "来源"]}
+      ]
+    },
+    {
+      "key": "skus",
+      "name": "SKU明细",
+      "default_view": "SKU清单",
+      "fields": [
+        {"name": "商品编码", "type": "text"},
+        {"name": "关联商品", "type": "link", "link_key": "products", "reverse_name": "关联SKU明细"},
+        {"name": "颜色", "type": "text"},
+        {"name": "尺码", "type": "text"}
+      ]
+    },
+    {
+      "key": "runs",
+      "name": "草稿实验流水",
+      "default_view": "对齐流水",
+      "fields": [
+        {"name": "流水键", "type": "text"},
+        {"name": "关联商品", "type": "link", "link_key": "products", "reverse_name": "关联草稿实验流水"},
+        {"name": "状态", "type": "select", "options": [{"name": "已存草稿"}, {"name": "已存有差异"}, {"name": "保存未知"}, {"name": "阻塞"}]},
+        {"name": "草稿ID", "type": "text"},
+        {"name": "草稿URL", "type": "text"},
+        {"name": "店铺", "type": "text"},
+        {"name": "计划Hash", "type": "text"},
+        {"name": "核对结果JSON", "type": "text"},
+        {"name": "技术证据", "type": "text"},
+        {"name": "阶段耗时JSON", "type": "text"},
+        {"name": "创建时间", "type": "created_at", "style": {"format": "yyyy/MM/dd HH:mm"}}
+      ]
+    },
+    {
+      "key": "platform_fields",
+      "name": "平台字段字典",
+      "default_view": "字段字典",
+      "fields": [
+        {"name": "字段键", "type": "text"},
+        {"name": "叶子类目", "type": "text"},
+        {"name": "平台字段名", "type": "text"},
+        {"name": "字段身份", "type": "text"},
+        {"name": "控件类型", "type": "select", "options": [{"name": "enum"}, {"name": "multi_enum"}, {"name": "text"}, {"name": "range"}, {"name": "unknown"}]},
+        {"name": "必填条件JSON", "type": "text"},
+        {"name": "允许自定义", "type": "checkbox"},
+        {"name": "采集状态", "type": "select", "options": [{"name": "身份已核"}]},
+        {"name": "适用店铺", "type": "text"},
+        {"name": "字典版本", "type": "text"}
+      ]
+    },
+    {
+      "key": "platform_options",
+      "name": "平台选项字典",
+      "default_view": "选项字典",
+      "fields": [
+        {"name": "选项记录键", "type": "text"},
+        {"name": "所属平台字段", "type": "link", "link_key": "platform_fields", "reverse_name": "关联平台选项字典"},
+        {"name": "显示名称", "type": "text"},
+        {"name": "平台选项身份", "type": "text"},
+        {"name": "核验状态", "type": "select", "options": [{"name": "标签已读"}]},
+        {"name": "选项来源", "type": "select", "options": [{"name": "当前菜单"}]},
+        {"name": "字典版本", "type": "text"}
+      ]
+    },
+    {
+      "key": "field_rules",
+      "name": "字段填写规则",
+      "default_view": "填写规则",
+      "fields": [
+        {"name": "规则编号", "type": "text"},
+        {"name": "适用店铺", "type": "text"},
+        {"name": "生效范围键", "type": "text"},
+        {"name": "范围级别", "type": "select", "options": [{"name": "类目"}, {"name": "通用"}]},
+        {"name": "状态", "type": "select", "options": [{"name": "已生效"}]},
+        {"name": "业务已确认", "type": "checkbox"},
+        {"name": "技术已核验", "type": "checkbox"},
+        {"name": "解释器已校验", "type": "checkbox"},
+        {"name": "引擎配置JSON", "type": "text"},
+        {"name": "配置指纹", "type": "text"},
+        {"name": "版本", "type": "text"},
+        {"name": "目标字段键", "type": "text"}
+      ]
+    },
+    {
+      "key": "rule_candidates",
+      "name": "规则候选",
+      "default_view": "规则候选",
+      "fields": [
+        {"name": "候选键", "type": "text"},
+        {"name": "字段键", "type": "text"},
+        {"name": "店铺", "type": "text"},
+        {"name": "叶子类目", "type": "text"},
+        {"name": "状态", "type": "select", "options": [{"name": "candidate"}, {"name": "approved"}, {"name": "rejected"}]},
+        {"name": "规则内容JSON", "type": "text"},
+        {"name": "目标值与ID JSON", "type": "text"},
+        {"name": "候选依据", "type": "text"},
+        {"name": "版本", "type": "text"}
+      ]
+    },
+    {
+      "key": "rule_gaps",
+      "name": "规则缺口补料",
+      "default_view": "缺口补料",
+      "fields": [
+        {"name": "缺口编号", "type": "text"},
+        {"name": "字段键", "type": "text"},
+        {"name": "缺口类型", "type": "select", "options": [{"name": "无映射"}, {"name": "缺事实"}]},
+        {"name": "状态", "type": "select", "options": [{"name": "待补"}, {"name": "已补"}]},
+        {"name": "补充说明", "type": "text"},
+        {"name": "来源证据", "type": "text"}
+      ]
+    },
+    {
+      "key": "observations",
+      "name": "现场字段观察",
+      "default_view": "字段观察",
+      "fields": [
+        {"name": "观察键", "type": "text"},
+        {"name": "字段键", "type": "text"},
+        {"name": "字段名称", "type": "text"},
+        {"name": "叶子类目", "type": "text"},
+        {"name": "控件类型", "type": "text"},
+        {"name": "观察完整性", "type": "select", "options": [{"name": "已完整读取当前范围"}]},
+        {"name": "验证层级", "type": "select", "options": [{"name": "本次发现"}]},
+        {"name": "页面阶段", "type": "text"},
+        {"name": "观察时间", "type": "text"},
+        {"name": "证据Hash", "type": "text"},
+        {"name": "单位", "type": "text"}
+      ]
+    }
+  ],
+  "dashboard": {
+    "name": "上新总览",
+    "blocks": [
+      {"key": "k_products", "name": "商品总数", "type": "statistics", "data_config": {"table_name": "商品资料", "count_all": true, "number_format": {"formatName": "digital", "precision": 0}}, "position": {"x": 0, "y": 0, "w": 12, "h": 6}},
+      {"key": "k_saved", "name": "草稿已保存", "type": "statistics", "data_config": {"table_name": "商品资料", "count_all": true, "filter": {"conjunction": "and", "conditions": [{"field_name": "草稿状态", "operator": "is", "value": "草稿已保存"}]}, "number_format": {"formatName": "digital", "precision": 0}}, "position": {"x": 0, "y": 6, "w": 12, "h": 6}},
+      {"key": "k_missing", "name": "待补缺项合计", "type": "statistics", "data_config": {"table_name": "商品资料", "series": [{"field_name": "缺项数", "rollup": "SUM"}], "number_format": {"formatName": "digital", "precision": 0}}, "position": {"x": 0, "y": 12, "w": 12, "h": 6}},
+      {"key": "k_runs", "name": "对齐流水数", "type": "statistics", "data_config": {"table_name": "草稿实验流水", "count_all": true, "number_format": {"formatName": "digital", "precision": 0}}, "position": {"x": 0, "y": 18, "w": 12, "h": 6}},
+      {"key": "c_product_status", "name": "商品状态分布", "type": "column", "data_config": {"table_name": "商品资料", "count_all": true, "group_by": [{"field_name": "草稿状态", "mode": "integrated", "sort": {"type": "group", "order": "asc"}}]}, "position": {"x": 12, "y": 0, "w": 36, "h": 12}},
+      {"key": "c_run_status", "name": "流水状态分布", "type": "column", "data_config": {"table_name": "草稿实验流水", "count_all": true, "group_by": [{"field_name": "状态", "mode": "integrated", "sort": {"type": "group", "order": "asc"}}]}, "position": {"x": 12, "y": 12, "w": 36, "h": 12}},
+      {"key": "t_products", "name": "商品台账", "type": "view", "data_config": {"table_name": "商品资料", "view_type": "grid", "visible_fields": ["款式键", "标题", "目标店铺", "草稿状态", "草稿ID", "缺项数", "字段差异摘要"], "sort_by": [{"field_name": "款式键", "order": "asc"}]}, "position": {"x": 0, "y": 24, "w": 48, "h": 16}}
+    ]
+  },
+  "workflow": {
+    "title": "勾选归档自动填归档日期",
+    "steps": [
+      {
+        "id": "trigger_1",
+        "type": "SetRecordTrigger",
+        "title": "商品资料勾选归档",
+        "next": "action_1",
+        "data": {
+          "table_name": "商品资料",
+          "field_watch_info": [{"field_name": "归档"}],
+          "trigger_control_list": [],
+          "condition_list": [
+            {"conjunction": "and", "conditions": [{"field_name": "归档", "operator": "is", "value": [{"value_type": "boolean", "value": true}]}]}
+          ]
+        }
+      },
+      {
+        "id": "action_1",
+        "type": "SetRecordAction",
+        "title": "填写当天为归档日期",
+        "next": null,
+        "data": {
+          "table_name": "商品资料",
+          "max_set_record_num": 1,
+          "ref_info": {"step_id": "trigger_1"},
+          "field_values": [{"field_name": "归档日期", "value": [{"value_type": "date", "value": "today"}]}]
+        }
+      }
+    ]
+  }
+}

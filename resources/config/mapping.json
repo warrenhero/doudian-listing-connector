@@ -1,0 +1,22 @@
+{
+  "cleared_keys": ["流行元素", "图案", "功能", "安全等级", "是否加大码", "下摆设计", "是否含填充物", "辅料材质"],
+  "base_fact_keys": {
+    "price": "草稿价",
+    "stock": "初始库存",
+    "delivery": "首次上新现货发货时间",
+    "height": "身高",
+    "weight": "体重区间",
+    "size_template": "尺码表模板ID",
+    "postage": "包邮"
+  },
+  "sku_columns": {"color": "颜色", "size": "尺码", "code": "商品编码"},
+  "new_product_fields": [
+    {"name": "目标店铺", "type": "select", "options": ["深圳ANGE服饰5号店"]},
+    {"name": "规则快照指纹", "type": "text"},
+    {"name": "资料版本号", "type": "number"},
+    {"name": "运费模板ID", "type": "number"}
+  ],
+  "measure_templates": {
+    "785": {"template_id": 873, "name_module": 1854, "percent_module": 1855, "percent_unit_id": 15, "percent_unit_name": "%"}
+  }
+}

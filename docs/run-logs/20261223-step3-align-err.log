@@ -1,0 +1,5 @@
+{"timing": {"stage": "auth", "sec": 0.279}}
+{"timing": {"stage": "select_products", "sec": 1.339}}
+[段3] 批次 1/1 开始：1 款
+[段3] 批次 1/1 完成：1 款，耗时 8.955s
+{"timing": {"stage": "products", "sec": 8.955, "count": 1, "chunks": 1}}

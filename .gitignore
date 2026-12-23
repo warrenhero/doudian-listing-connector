@@ -1,0 +1,45 @@
+# ---- Python ----
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.egg-info/
+build/
+dist/
+
+# ---- 虚拟环境 ----
+.venv/
+venv/
+env/
+
+# ---- 密钥与本地配置 ----
+.env
+.env.*
+!.env.example
+*.local.json
+.claude/settings.local.json
+
+# ---- 运行期数据 / 临时导出 ----
+# Base 表 dump 到仓库根目录的临时快照（由 lark-cli 导出）
+/*.ndjson
+/*.manifest.json
+*.tmp
+*.bak
+
+# ---- 日志（docs/run-logs/ 下的记录保留入库）----
+*.log
+!/docs/run-logs/*.log
+
+# ---- IDE / 编辑器 ----
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# ---- 操作系统 ----
+.DS_Store
+Thumbs.db
+Desktop.ini

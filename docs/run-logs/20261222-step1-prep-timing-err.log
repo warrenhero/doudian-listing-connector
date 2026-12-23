@@ -1,0 +1,4 @@
+{"timing": {"stage": "auth", "sec": 0.251}}
+{"timing": {"stage": "ensure_fields", "sec": 1.173}}
+{"timing": {"stage": "list_products", "sec": 1.389}}
+{"timing": {"stage": "products", "sec": 5.227, "count": 1}}
