@@ -132,7 +132,7 @@ export async function createAndSelectCustom(page, fieldId, text) {
 // 树形多选（里料材质/流行元素等）：输入关键词过滤虚拟列表，再点 .ecom-g-select-tree-title
 export async function selectMultiBySearch(page, fieldId, values) {
   await page.click(`[attr-field-id="${fieldId}"] .ecom-g-select-selector`);
-  await page.waitForTimeout(400);
+  await page.waitForFunction(() => document.querySelectorAll(".ecom-g-select-tree-title").length > 0, undefined, { timeout: 3000 }).catch(() => {});
   await page.evaluate((id) => document.querySelector(`[attr-field-id="${id}"] input`)?.focus(), fieldId);
   for (const value of values) {
     await page.keyboard.press("Control+A");
@@ -157,7 +157,17 @@ export async function selectMultiBySearch(page, fieldId, values) {
     }, value);
     if (!rect) throw new Error("多选项未找到: " + value);
     await page.mouse.click(rect.x, rect.y, { label: "勾选 " + value });
-    await page.waitForTimeout(250);
+    // 条件等待：已选 tag 出现在字段内即视为勾选生效
+    await page
+      .waitForFunction(
+        ({ id, v }) => {
+          const f = document.querySelector(`[attr-field-id="${id}"]`);
+          return !!f && (f.innerText || "").replace(/\s+/g, "").includes(v.replace(/\s+/g, ""));
+        },
+        { id: fieldId, v: value },
+        { timeout: 2000 }
+      )
+      .catch(() => {});
   }
   await page.keyboard.press("Escape");
 }
@@ -174,7 +184,16 @@ export async function clearField(page, fieldId) {
   }, fieldId);
   if (!rect) return false;
   await page.mouse.click(rect.x, rect.y, { label: "清空 " + fieldId });
-  await page.waitForTimeout(150);
+  await page
+    .waitForFunction(
+      (id) => {
+        const f = document.querySelector(`[attr-field-id="${id}"]`);
+        return !f || !(f.querySelector('[class*="clear"]') || f.querySelector(".ecom-g-select-selection-item-remove"));
+      },
+      fieldId,
+      { timeout: 1500 }
+    )
+    .catch(() => {});
   return true;
 }
 
@@ -225,9 +244,37 @@ export async function clickWhenEnabled(page, text, { timeout = 20000, within = n
 }
 
 export async function waitUploadsIdle(page, timeout = 60000) {
-  await page.waitForTimeout(800);
-  await page.waitForFunction(() => !document.body.innerText.includes("上传中"), undefined, { timeout }).catch(() => {});
-  await page.waitForTimeout(500);
+  // 条件等待：先等「上传中」出现（短超时；未出现视为上传已即时完成），再等它消失；不再固定 sleep
+  await page
+    .waitForFunction(() => (document.body.innerText || "").includes("上传中"), undefined, { timeout: 500 })
+    .catch(() => {});
+  await page
+    .waitForFunction(() => !(document.body.innerText || "").includes("上传中"), undefined, { timeout })
+    .catch(() => {});
+}
+
+// 轮询读取直到连续 stable 次结果一致：用于列表/异步渲染没有明确 DOM 标志的场景，替代固定 sleep
+export async function waitStable(readFn, { interval = 200, stable = 2, timeout = 8000 } = {}) {
+  const t0 = Date.now();
+  let last = null;
+  let same = 0;
+  while (Date.now() - t0 < timeout) {
+    let cur = null;
+    try {
+      cur = JSON.stringify(await readFn());
+    } catch (e) {
+      cur = null;
+    }
+    if (cur !== null && cur === last) {
+      same++;
+      if (same >= stable) return JSON.parse(cur);
+    } else {
+      last = cur;
+      same = 1;
+    }
+    await new Promise((r) => setTimeout(r, interval));
+  }
+  return last === null ? null : JSON.parse(last);
 }
 
 // 类目：若 AI 已推荐正确类目则跳过；否则打开「手动选择类目/修改」，在推荐项里选中目标路径并确认
@@ -289,14 +336,30 @@ export async function ensureCategory(page, targetPath) {
       return { x: r.x + r.width / 2, y: r.y + r.height / 2, text: el.innerText.trim() };
     }, i);
     if (!rect) continue;
+    const readSel = async () =>
+      await page.evaluate(() => {
+        const modal = [...document.querySelectorAll(".ecom-g-modal")].find((e) => e.getBoundingClientRect().height > 0);
+        if (!modal) return "";
+        const el = modal.querySelector('[class*="selectedCategory"]');
+        return el ? el.innerText.replace(/\s+/g, "") : "";
+      });
+    const prevSel = await readSel();
     await page.mouse.click(rect.x, rect.y, { label: "类目推荐 " + rect.text });
-    await page.waitForTimeout(550);
-    const sel = await page.evaluate(() => {
-      const modal = [...document.querySelectorAll(".ecom-g-modal")].find((e) => e.getBoundingClientRect().height > 0);
-      if (!modal) return "";
-      const el = modal.querySelector('[class*="selectedCategory"]');
-      return el ? el.innerText.replace(/\s+/g, "") : "";
-    });
+    // 条件等待：已选类目文本发生变化（或命中目标）即认为点击已生效
+    await page
+      .waitForFunction(
+        (prev) => {
+          const modal = [...document.querySelectorAll(".ecom-g-modal")].find((e) => e.getBoundingClientRect().height > 0);
+          if (!modal) return false;
+          const el = modal.querySelector('[class*="selectedCategory"]');
+          const sel = el ? el.innerText.replace(/\s+/g, "") : "";
+          return sel !== prev;
+        },
+        prevSel,
+        { timeout: 2000 }
+      )
+      .catch(() => {});
+    const sel = await readSel();
     lastSel = sel;
     if (normText(sel).includes(targetNorm)) {
       matched = true;
@@ -304,16 +367,40 @@ export async function ensureCategory(page, targetPath) {
     }
   }
   if (!matched) throw new Error(`类目推荐未命中 ${targetPath}；最后已选=${lastSel}`);
-  const okRect = await page.evaluate(() => {
-    const modal = [...document.querySelectorAll(".ecom-g-modal")].find((e) => e.getBoundingClientRect().height > 0);
-    if (!modal) return null;
-    const b = [...modal.querySelectorAll("button")].find((x) => ["确认", "确定"].includes((x.innerText || "").trim()));
-    if (!b) return null;
-    b.scrollIntoView({ block: "center" });
-    const r = b.getBoundingClientRect();
-    return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
-  });
-  await clickAt(page, okRect, "确认类目");
+  // 弹窗「确认」按钮用 DOM click（滚动后鼠标坐标点击偶发失效，会导致 8s 等待超时）
+  const clickConfirm = async () =>
+    await page.evaluate(() => {
+      const modal = [...document.querySelectorAll(".ecom-g-modal")].find((e) => e.getBoundingClientRect().height > 0);
+      if (!modal) return false;
+      const b = [...modal.querySelectorAll("button")].find(
+        (x) => ["确认", "确定"].includes((x.innerText || "").trim()) && !x.disabled
+      );
+      if (!b) return false;
+      b.scrollIntoView({ block: "center" });
+      for (const type of ["mousedown", "mouseup"]) {
+        b.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true }));
+      }
+      b.click();
+      return true;
+    });
+  if (!(await clickConfirm())) throw new Error("类目弹窗未找到确认按钮");
+  // 条件等待：确认按钮被禁用或弹窗开始关闭即认为点击已生效（不再固定等 400ms）
+  await page
+    .waitForFunction(() => {
+      const modal = [...document.querySelectorAll(".ecom-g-modal")].find(
+        (e) => e.getBoundingClientRect().height > 0 && (e.innerText || "").includes("选择类目")
+      );
+      if (!modal) return true;
+      const b = [...modal.querySelectorAll("button")].find((x) => ["确认", "确定"].includes((x.innerText || "").trim()));
+      return !b || b.disabled;
+    }, undefined, { timeout: 1500 })
+    .catch(() => {});
+  const stillOpen = await page.evaluate(() =>
+    [...document.querySelectorAll(".ecom-g-modal")].some(
+      (e) => e.getBoundingClientRect().height > 0 && (e.innerText || "").includes("选择类目")
+    )
+  );
+  if (stillOpen) await clickConfirm();
   await page.waitForFunction(
     ({ n }) => {
       const modal = [...document.querySelectorAll(".ecom-g-modal")].some((e) => e.getBoundingClientRect().height > 0 && e.innerText.includes("选择类目"));
@@ -330,12 +417,25 @@ export async function ensureCategory(page, targetPath) {
 export async function typeIntoRect(page, rect, text) {
   if (!rect) throw new Error("输入框不存在");
   await page.mouse.click(rect.x, rect.y);
-  await page.waitForTimeout(120);
+  await page
+    .waitForFunction(() => ["INPUT", "TEXTAREA"].includes((document.activeElement || {}).tagName), undefined, { timeout: 1000 })
+    .catch(() => {});
   await page.keyboard.press("Control+A");
-  if (text === "" || text === null || text === undefined) {
+  const want = text === "" || text === null || text === undefined ? "" : String(text);
+  if (want === "") {
     await page.keyboard.press("Backspace");
   } else {
-    await page.keyboard.type(String(text), { delay: 40 });
+    await page.keyboard.type(want, { delay: 40 });
   }
-  await page.waitForTimeout(120);
+  // 条件等待：当前焦点输入框的值等于目标值
+  await page
+    .waitForFunction(
+      (w) => {
+        const a = document.activeElement;
+        return !a || String(a.value ?? "") === w;
+      },
+      want,
+      { timeout: 1500 }
+    )
+    .catch(() => {});
 }

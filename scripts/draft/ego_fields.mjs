@@ -33,7 +33,14 @@ async function removeSpecValues(page, specName) {
     if (!n) break;
     await page.click(sel);
     removed++;
-    await page.waitForTimeout(500);
+    // 条件等待：该规格值节点数减少即认为删除已生效
+    await page
+      .waitForFunction(
+        ({ s, before }) => document.querySelectorAll(s).length < before,
+        { s: sel, before: n },
+        { timeout: 2000 }
+      )
+      .catch(() => {});
   }
   return removed;
 }
@@ -41,7 +48,17 @@ async function removeSpecValues(page, specName) {
 async function selectCascaderValue(page, specName, value) {
   const inputSel = `#skuValue-${specName} .style_forCreate__c19CW .ecom-g-cascader-input-multiple`;
   await page.click(inputSel);
-  await page.waitForTimeout(250);
+  // 条件等待：输入框获得焦点后再键入
+  await page
+    .waitForFunction(
+      (sel) => {
+        const el = document.querySelector(sel);
+        return !!el && (el === document.activeElement || el.contains(document.activeElement));
+      },
+      inputSel,
+      { timeout: 1500 }
+    )
+    .catch(() => {});
   await page.keyboard.type(String(value), { delay: 50 });
   const appeared = await page
     .waitForFunction(
@@ -56,7 +73,17 @@ async function selectCascaderValue(page, specName, value) {
     .catch(() => false);
   if (!appeared) {
     await page.keyboard.press("Enter");
-    await page.waitForTimeout(500);
+    // 条件等待：该规格值出现在已选集合里
+    await page
+      .waitForFunction(
+        ({ spec, v }) => {
+          const box = document.getElementById("skuValue-" + spec);
+          return !!box && (box.innerText || "").replace(/\s+/g, "").includes(v);
+        },
+        { spec: specName, v: String(value).replace(/\s+/g, "") },
+        { timeout: 2000 }
+      )
+      .catch(() => {});
   } else {
     const picked = await page.evaluate((v) => {
       const pop = [...document.querySelectorAll(".ecom-g-cascader-menus")].find((e) => e.getBoundingClientRect().height > 0);
@@ -80,7 +107,18 @@ async function selectCascaderValue(page, specName, value) {
     }, String(value));
     if (!picked || picked.error) throw new Error(`规格候选未找到 ${value}（${specName}）: ${picked ? picked.error : "popup missing"}`);
     await page.mouse.click(picked.x, picked.y, { label: `选择规格值 ${value}` });
-    await page.waitForTimeout(400);
+    // 条件等待：确定按钮出现（或弹层已关）
+    await page
+      .waitForFunction(
+        () => {
+          const pop = [...document.querySelectorAll(".ecom-g-cascader-menus")].find((e) => e.getBoundingClientRect().height > 0);
+          if (!pop) return true;
+          return !![...pop.querySelectorAll("button")].find((x) => (x.innerText || "").includes("确定"));
+        },
+        undefined,
+        { timeout: 2000 }
+      )
+      .catch(() => {});
     const okRect = await page.evaluate(() => {
       const pop = [...document.querySelectorAll(".ecom-g-cascader-menus")].find((e) => e.getBoundingClientRect().height > 0);
       if (!pop) return null;
@@ -91,23 +129,56 @@ async function selectCascaderValue(page, specName, value) {
     });
     if (okRect) {
       await page.mouse.click(okRect.x, okRect.y, { label: "确定规格" });
-      await page.waitForTimeout(700);
+      // 条件等待：已选值文本包含目标值
+      await page
+        .waitForFunction(
+          ({ spec, v }) => {
+            const box = document.getElementById("skuValue-" + spec);
+            return !!box && (box.innerText || "").replace(/\s+/g, "").includes(v);
+          },
+          { spec: specName, v: String(value).replace(/\s+/g, "") },
+          { timeout: 2500 }
+        )
+        .catch(() => {});
     }
   }
   return await specValues(page, specName);
 }
 
 async function clearFields(page, fields) {
+  // 用 DOM click 清空：兼容多选 tag 的 remove 图标与可清除单选的 clear 图标。
+  // 不能 page.click(selector)：多选值会有多个 remove 节点触发严格模式歧义，且字段常在折叠区外。
   const out = [];
   for (const id of fields) {
-    const sel = `[attr-field-id="${id}"] .ecom-g-select-selection-item-remove`;
     let removed = 0;
-    for (let i = 0; i < 8; i++) {
-      const n = await page.evaluate((s) => document.querySelectorAll(s).length, sel);
-      if (!n) break;
-      await page.click(sel);
+    for (let i = 0; i < 12; i++) {
+      const res = await page.evaluate((fid) => {
+        const f = document.querySelector(`[attr-field-id="${fid}"]`);
+        if (!f) return { kind: "no_field", before: 0 };
+        const all = f.querySelectorAll(".ecom-g-select-selection-item-remove, .ecom-g-select-clear");
+        const el = all[0];
+        if (!el) return { kind: "none", before: 0 };
+        const before = all.length;
+        for (const type of ["mousedown", "mouseup"]) {
+          el.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true }));
+        }
+        el.click();
+        return { kind: "cleared", before };
+      }, id);
+      if (res.kind !== "cleared") break;
       removed++;
-      await page.waitForTimeout(350);
+      // 条件等待：可清除节点数减少（替代固定等 350ms）
+      await page
+        .waitForFunction(
+          ({ fid, before }) => {
+            const f = document.querySelector(`[attr-field-id="${fid}"]`);
+            if (!f) return true;
+            return f.querySelectorAll(".ecom-g-select-selection-item-remove, .ecom-g-select-clear").length < before;
+          },
+          { fid: id, before: res.before },
+          { timeout: 1500 }
+        )
+        .catch(() => {});
     }
     const text = await page.evaluate((fid) => {
       const f = document.querySelector(`[attr-field-id="${fid}"]`);
@@ -218,8 +289,26 @@ async function ensureSizeRows(page, expectedSizes) {
     return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
   });
   if (addRect) {
+    const beforeRows = await page.evaluate(() => {
+      const t = [...document.querySelectorAll("table")].find((t) => t.innerText.includes("胸围(cm)"));
+      return t ? t.querySelectorAll("tbody tr").length : 0;
+    });
     await page.mouse.click(addRect.x, addRect.y, { label: "添加行" });
-    await page.waitForTimeout(1000);
+    // 条件等待：行数增加或目标尺码齐全（替代固定等 1s）
+    await page
+      .waitForFunction(
+        ({ sizes, before }) => {
+          const t = [...document.querySelectorAll("table")].find((t) => t.innerText.includes("胸围(cm)"));
+          if (!t) return false;
+          const trs = [...t.querySelectorAll("tbody tr")];
+          if (trs.length > before) return true;
+          const vals = [...t.querySelectorAll("tbody tr td:first-child input")].map((i) => String(i.value || "").trim());
+          return sizes.every((s) => vals.includes(s));
+        },
+        { sizes: expectedSizes, before: beforeRows },
+        { timeout: 3000 }
+      )
+      .catch(() => {});
   }
   if (!(await hasAll())) {
     const rows = await sizeTableSummary(page);
@@ -230,7 +319,18 @@ async function ensureSizeRows(page, expectedSizes) {
 
 async function removeEmptySizeRows(page) {
   let removed = 0;
+  const emptyCount = async () =>
+    await page.evaluate(() => {
+      const table = [...document.querySelectorAll("table")].find((t) => t.innerText.includes("胸围(cm)"));
+      if (!table) return 0;
+      return [...table.querySelectorAll("tbody tr")].filter((tr) => {
+        const inp = tr.querySelector("td input");
+        return inp && !String(inp.value || "").trim();
+      }).length;
+    });
   for (let i = 0; i < 8; i++) {
+    const before = await emptyCount();
+    if (!before) break;
     const clicked = await page.evaluate(() => {
       const table = [...document.querySelectorAll("table")].find((t) => t.innerText.includes("胸围(cm)"));
       if (!table) return false;
@@ -249,7 +349,22 @@ async function removeEmptySizeRows(page) {
     });
     if (!clicked) break;
     removed++;
-    await page.waitForTimeout(500);
+    // 条件等待：空行数减少（替代固定等 500ms）
+    await page
+      .waitForFunction(
+        (n) => {
+          const table = [...document.querySelectorAll("table")].find((t) => t.innerText.includes("胸围(cm)"));
+          if (!table) return true;
+          const cnt = [...table.querySelectorAll("tbody tr")].filter((tr) => {
+            const inp = tr.querySelector("td input");
+            return inp && !String(inp.value || "").trim();
+          }).length;
+          return cnt < n;
+        },
+        before,
+        { timeout: 1500 }
+      )
+      .catch(() => {});
   }
   return removed;
 }
@@ -306,7 +421,17 @@ export async function run(args = {}) {
   });
   if (!heightChecked) {
     await page.click('#SIZE_TITLE_身高\\(cm\\) .ecom-g-checkbox-wrapper');
-    await page.waitForTimeout(700);
+    // 条件等待：身高列复选框变为已勾选（替代固定等 700ms）
+    await page
+      .waitForFunction(
+        () => {
+          const h = [...document.querySelectorAll('[id^="SIZE_TITLE_"]')].find((e) => e.id === "SIZE_TITLE_身高(cm)");
+          return !!h?.querySelector("input[type=checkbox]")?.checked;
+        },
+        undefined,
+        { timeout: 2000 }
+      )
+      .catch(() => {});
   }
   const rowSpec = Object.fromEntries((job.size_rows || []).map((r) => [r["尺码"], r]));
   let mismatches = [];
@@ -337,13 +462,31 @@ export async function run(args = {}) {
         if (String(cur) === want) continue;
         const rect = await sizeCellRect(page, size, tdIndex, inputIndex);
         await typeIntoRect(page, rect, want);
-        await page.waitForTimeout(180);
+        // 条件等待：该尺码单元格回读值等于目标值（替代固定等 180ms）
+        await page
+          .waitForFunction(
+            ({ s, td, idx, w }) => {
+              const table = [...document.querySelectorAll("table")].find((t) => t.innerText.includes("胸围(cm)"));
+              if (!table) return false;
+              const tr = [...table.querySelectorAll("tbody tr")].find((row) => {
+                const inp = row.children[0]?.querySelector("input");
+                return inp && inp.value.trim() === s;
+              });
+              if (!tr) return false;
+              const inputs = [...(tr.children[td]?.querySelectorAll("input") || [])];
+              const el = inputs[idx];
+              return !!el && String(el.value) === w;
+            },
+            { s: size, td: tdIndex, idx: inputIndex, w: want },
+            { timeout: 1200 }
+          )
+          .catch(() => {});
         const after = await readSizeCell(page, size, tdIndex, inputIndex);
         if (String(after) !== want) mismatches.push(`${size}:td${tdIndex}[${inputIndex}] want=${want} got=${after}`);
       }
     }
     if (!mismatches.length) break;
-    await page.waitForTimeout(500);
+    // 第二轮重试前不再固定 sleep：下一轮会按单元格逐一重读、仅对不一致项重输
   }
   const finalRows = await sizeTableSummary(page);
   if (mismatches.length) {

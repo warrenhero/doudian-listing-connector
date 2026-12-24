@@ -237,6 +237,37 @@ def _load_material_urls(repo, draft_id: str) -> dict | None:
     return None
 
 
+def _sku_ids_of(snap_detail: dict) -> list[int]:
+    return sorted(int(s["sku_id"]) for s in (snap_detail.get("skus") or []) if s.get("sku_id") is not None)
+
+
+def _dual_layer_check(cli, endpoints: dict, draft_id: str, draft_snap: dict, warnings: list[str]) -> dict | None:
+    """双数据层预检：草稿页版本（show_draft=true）与平台副本（不带 show_draft）的 SKU id 是否一致。
+    不一致时，草稿页 sku_id 调 /sku/editPrice 等会报 RPC_FAIL_BATCH_GET_SKU_RELATE_PRODUCT_03。"""
+    try:
+        plat_detail = cli.api("POST", endpoints["product_detail"], {"product_id": int(draft_id)})
+    except AuthError:
+        raise
+    except DoudianError as exc:
+        warnings.append(f"跳过双数据层预检：读取平台副本 detail 失败（{error_text(exc)[:120]}）")
+        return None
+    if not isinstance(plat_detail, dict):
+        return None
+    draft_ids = _sku_ids_of(draft_snap)
+    plat_ids = _sku_ids_of(snapshot.snapshot_detail(plat_detail))
+    if not draft_ids and not plat_ids:
+        return None
+    if draft_ids == plat_ids:
+        return None
+    return {
+        "code": "draft_version_mismatch",
+        "draft_sku_ids": draft_ids,
+        "platform_sku_ids": plat_ids,
+        "reason": (f"草稿页版本与平台副本 SKU id 不一致（草稿页 {draft_ids[:6]}… vs 平台 {plat_ids[:6]}…），"
+                   "在草稿页 sku_id 上调 /sku/editPrice|syncStock|editCode 会报 RPC_FAIL_BATCH_GET_SKU_RELATE_PRODUCT_03"),
+    }
+
+
 def main(argv: list[str] | None = None, *, cli=None, repo=None, config: dict | None = None,
          mapping: dict | None = None, today: str | None = None) -> dict:
     ns = _parse(argv)
@@ -464,6 +495,25 @@ def main(argv: list[str] | None = None, *, cli=None, repo=None, config: dict | N
             op_kinds = [op["kind"] for op in pl["ops"]]
             plan_blocked = pl["blocked"]
             plan_hash_value = plan_mod.plan_hash(pl)
+            # 双数据层预检：仅当计划含 SKU 写入时才多读一次平台副本（省掉无 SKU 写入时 ~1.5s 的 detail 调用）
+            has_sku_ops = any(k in ("sku_price", "sku_stock", "sku_code") for k in op_kinds)
+            dual = _dual_layer_check(cli, endpoints, draft_id, snap_detail, warnings) if has_sku_ops else None
+            if dual:
+                reason = (dual["reason"] + "；请先在草稿页点「保存草稿」使平台副本同步（或在草稿页直接填 SKU 价/编码）后重跑")
+                item.update({"action": "hold", "code": dual["code"], "reason": reason, "dry_run": bool(ns.dry_run),
+                             "ops": op_kinds, "plan_hash": plan_hash_value,
+                             "ops_detail": plan_mod.describe_ops(pl, target_out, snap_detail),
+                             "blocked": plan_blocked, "warnings": warnings,
+                             "dual_layer": {"draft_sku_ids": dual["draft_sku_ids"], "platform_sku_ids": dual["platform_sku_ids"]}})
+                if not ns.dry_run:
+                    apply.write_run(repo, product_rid=rid, product_id=draft_id, draft_id=draft_id, run_status="阻塞",
+                                    plan_hash_value=plan_hash_value, diffs=[{"code": dual["code"], "reason": reason[:300]}],
+                                    unchanged=[], elapsed=0.0,
+                                    evidence={"stage": dual["code"], "code": dual["code"], "shop": target_shop,
+                                              "draft_sku_ids": dual["draft_sku_ids"], "platform_sku_ids": dual["platform_sku_ids"]},
+                                    now=now)
+                results.append(item)
+                continue
             hard_blocks = [b for b in plan_blocked
                            if str(b.get("key") or "").startswith(("sku:", "specs:", "clear:"))]
             if hard_blocks and not op_kinds:
@@ -472,9 +522,9 @@ def main(argv: list[str] | None = None, *, cli=None, repo=None, config: dict | N
                              "dry_run": bool(ns.dry_run), "ops": [], "plan_hash": plan_hash_value,
                              "blocked": plan_blocked, "warnings": warnings})
                 if not ns.dry_run:
-                    write_run(repo, product_rid=rid, product_id=draft_id, draft_id=draft_id, run_status="阻塞",
-                              plan_hash_value=plan_hash_value, diffs=plan_blocked, unchanged=[], elapsed=0.0,
-                              evidence={"stage": "plan_blocked", "code": "plan_blocked", "shop": target_shop}, now=now)
+                    apply.write_run(repo, product_rid=rid, product_id=draft_id, draft_id=draft_id, run_status="阻塞",
+                                    plan_hash_value=plan_hash_value, diffs=plan_blocked, unchanged=[], elapsed=0.0,
+                                    evidence={"stage": "plan_blocked", "code": "plan_blocked", "shop": target_shop}, now=now)
                 results.append(item)
                 continue
             action = "write" if op_kinds else "none"

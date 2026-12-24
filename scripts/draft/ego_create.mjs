@@ -49,7 +49,8 @@ export async function run(args = {}) {
   const images = job.images || {};
   const uploadOne = async (selector, files, label) => {
     if (!Array.isArray(files) || !files.length) return 0;
-    await page.waitForSelector(selector, { timeout: 15000 });
+    // 抖店上传区的 input[type=file] 是 display:none，默认 visible 等待会 15s 超时；必须用 attached
+    await page.waitForSelector(selector, { timeout: 15000, state: "attached" });
     await page.setInputFiles(selector, files);
     await waitUploadsIdle(page);
     return files.length;
@@ -68,7 +69,7 @@ export async function run(args = {}) {
   console.log(JSON.stringify({ category: catRes }));
 
   await clickWhenEnabled(page, "确认信息，继续生成", { timeout: 20000 });
-  await page.waitForTimeout(2000);
+  // 条件等待：生成中提示消失（不再先固定等 2s）
   await page.waitForFunction(
     () => {
       const t = document.body.innerText || "";
@@ -77,7 +78,8 @@ export async function run(args = {}) {
     undefined,
     { timeout: 120000 }
   );
-  await page.waitForTimeout(1200);
+  // 条件等待：属性区（品牌）出现即认为 AI 预填完成（替代固定等 1.2s；超时由下方 state 校验给出明确报错）
+  await page.waitForSelector('[attr-field-id="品牌"]', { timeout: 120000, state: "attached" }).catch(() => {});
 
   const state = await page.evaluate(() => {
     const catEl = document.querySelector('[attr-field-id="商品类目"]') || document.querySelector('[class*="categorySelectorV2"]');

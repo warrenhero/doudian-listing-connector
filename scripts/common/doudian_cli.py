@@ -115,7 +115,15 @@ class DoudianCli:
                     pass
         if code != 0:
             raise _parse_error(code, out, err)
-        result = _load_json(out, code)
+        # doudian-open-cli 业务报错时可能仍返回退出码 0：stdout 为空、错误 JSON 写在 stderr
+        if not (out or "").strip() and (err or "").strip():
+            raise _parse_error(code, out, err)
+        try:
+            result = _load_json(out, code)
+        except DoudianError:
+            if (err or "").strip():
+                raise _parse_error(code, out, err)
+            raise
         if isinstance(result, dict) and result.get("ok") is not True:
             raise _parse_error(code, out, err)
         if isinstance(result, dict) and "data" in result:

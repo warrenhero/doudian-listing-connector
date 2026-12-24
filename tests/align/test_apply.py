@@ -43,7 +43,11 @@ def test_flow_orders_writes_and_verifies(tmp_path):
                            mapping=MAPPING, config=CONFIG, version_at_start=1, now="2026-12-22T20:00:00+08:00")
     assert res["status"] == "已对齐" and res["ops_applied"] == len(pl["ops"]) and res["ops_applied"] >= 1
     assert state["calls"][0][0] == "/sku/editPrice"   # SKU 先写
-    assert state["calls"][1] == ("/product/detail", {"product_id": "3860049392476226009", "show_draft": "true"})
+    paths = [p for p, _ in state["calls"]]
+    assert paths[-1] == "/product/detail" and paths.count("/product/detail") == 1   # 全部写完后只回读一次
+    assert paths[1] == "/product/editV2" and paths.count("/product/editV2") == 1    # 多个 editV2 字段合并成单次调用
+    assert state["calls"][-1][1] == {"product_id": "3860049392476226009", "show_draft": "true"}
+    assert res["write_calls"] == 2 and res["readbacks"] == 1
     written = repo.tables["草稿实验流水"]
     assert len(written) == 1 and written[0]["状态"] == "已存草稿"
     assert repo.get_record("products", "recP")["字段差异摘要"].startswith("已对齐")

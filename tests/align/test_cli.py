@@ -59,3 +59,53 @@ def test_no_qualification_category_held():
         raise AssertionError("不应继续")
     out = _run(h)
     assert out["products"][0]["action"] == "hold" and out["products"][0]["code"] in ("no_qualification", "snapshot_unavailable")
+
+
+def test_dual_layer_sku_id_mismatch_holds_before_sku_write():
+    """草稿页 sku_id 与平台副本不一致：计划含 SKU 写入 → hold(draft_version_mismatch)，不发任何写调用。"""
+    detail = sample_detail()
+    plat = copy.deepcopy(detail)
+    for sp in plat["spec_prices"]:
+        sp["sku_id"] = int(sp["sku_id"]) + 700000000000000
+    writes = []
+    base = _rule_cli()
+    def h(method, path, data):
+        if path == "/product/detail":
+            return copy.deepcopy(detail if data.get("show_draft") == "true" else plat)
+        if path in ("/brand/list", "/shop/getShopCategory", "/product/getCatePropertyV2", "/product/getProductUpdateRule", "/freightTemplate/list"):
+            return base.api(method, path, data)
+        writes.append(path)
+        raise AssertionError("双版本不一致应 hold，不应写: " + path)
+    repo = FakeRepo(products=[PRODUCT], fields=FIELDS,
+                    skus=[{"record_id": "s1", "关联商品": [{"id": "recP"}], "颜色": "蓝色", "尺码": "XS", "商品编码": "wt2610139299"}])
+    cfg = {**CONFIG, "home_dir": tempfile.mkdtemp(prefix="connector-test-")}
+    out = align_cli.main(["--product", "recP"], cli=FakeCli(h), repo=repo, config=cfg, mapping=MAPPING, today="2026-12-22")
+    item = out["products"][0]
+    assert item["action"] == "hold" and item["code"] == "draft_version_mismatch" and writes == []
+    assert item["dual_layer"]["draft_sku_ids"] != item["dual_layer"]["platform_sku_ids"]
+    assert "保存草稿" in item["reason"]
+    assert repo.tables["草稿实验流水"][-1]["状态"] == "阻塞"
+
+
+def test_dual_layer_ignores_platform_read_failure():
+    """平台副本读取失败只记 warning，不阻塞主流程。"""
+    from scripts.common.doudian_cli import DoudianError
+    detail = sample_detail()
+    seen_show = []
+    base = _rule_cli()
+    def h(method, path, data):
+        if path == "/product/detail":
+            seen_show.append(data.get("show_draft"))
+            if data.get("show_draft") == "true":
+                return copy.deepcopy(detail)
+            raise DoudianError("platform detail timeout", exit_code=124)
+        if path in ("/brand/list", "/shop/getShopCategory", "/product/getCatePropertyV2", "/product/getProductUpdateRule", "/freightTemplate/list"):
+            return base.api(method, path, data)
+        raise AssertionError("dry-run 不应写: " + path)
+    repo = FakeRepo(products=[PRODUCT], fields=FIELDS,
+                    skus=[{"record_id": "s1", "关联商品": [{"id": "recP"}], "颜色": "蓝色", "尺码": "XS", "商品编码": "wt2610139299"}])
+    out = align_cli.main(["--product", "recP", "--dry-run"], cli=FakeCli(h), repo=repo,
+                         config={**CONFIG, "home_dir": tempfile.mkdtemp(prefix="connector-test-")}, mapping=MAPPING, today="2026-12-22")
+    item = out["products"][0]
+    assert seen_show == ["true", None]
+    assert item["action"] == "write" and any("双数据层预检" in w for w in item["warnings"])
